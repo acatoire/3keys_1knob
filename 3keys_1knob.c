@@ -1,209 +1,206 @@
 // ===================================================================================
-// Project:   MacroPad Mini for CH551, CH552 and CH554
-// Version:   v1.1
-// Year:      2023
-// Author:    Stefan Wagner
-// Github:    https://github.com/wagiminator
-// EasyEDA:   https://easyeda.com/wagiminator
+// Project:   Mythic Keys, firmware for the 3 keys + knob pads of the Mythic Tools
+//            physical controller (CH552G)
+// Based on:  biemster/3keys_1knob, itself on wagiminator's MacroPad Mini v1.1 (2023)
 // License:   http://creativecommons.org/licenses/by-sa/3.0/
+// Design:    MYTHIC-KEYS.md
 // ===================================================================================
 //
-// Description:
-// ------------
-// Firmware example implementation for the MacroPad Mini.
+// Start-up, read once (the first that matches wins):
+// - keys 1 + 2 + 3 held: player number mode (set 1..5 on the 3 LEDs, knob press saves)
+// - key 1 held:          bootloader, LEDs white (flash a new firmware over USB)
+// - nothing:             normal. The LEDs play a chaser, then show the player number for
+//                        10 s, steady, in its colour. Keys work during the sequence.
 //
-// References:
-// -----------
-// - Blinkinlabs: https://github.com/Blinkinlabs/ch554_sdcc
-// - Deqing Sun: https://github.com/DeqingSun/ch55xduino
-// - Ralph Doncaster: https://github.com/nerdralph/ch554_sdcc
-// - WCH Nanjing Qinheng Microelectronics: http://wch.cn
+// The pad sends its player's keys from the Mythic Tools key map (include/mythic.c). The
+// USB product string carries the player number ("Mythic Keys P3"), the serial number
+// comes from the chip ID.
 //
-// Compilation Instructions:
-// -------------------------
-// - Chip:  CH551, CH552 or CH554
-// - Clock: min. 12 MHz internal
-// - Adjust the firmware parameters in include/config.h if necessary.
-// - Make sure SDCC toolchain and Python3 with PyUSB is installed.
-// - Press BOOT button on the board and keep it pressed while connecting it via USB
-//   with your PC.
-// - Run 'make flash'.
-//
-// Operating Instructions:
-// -----------------------
-// - Connect the board via USB to your PC. It should be detected as a HID keyboard.
-// - Press a macro key and see what happens.
-// - To enter bootloader hold down key 1 while connecting the MacroPad to USB. All
-//   NeoPixels will light up white as long as the device is in bootloader mode 
-//   (about 10 seconds).
-
-
-// ===================================================================================
-// Libraries, Definitions and Macros
+// Compilation: CH552, 16 MHz internal clock, SDCC. See MYTHIC-KEYS.md.
 // ===================================================================================
 
-// Libraries
-#include <config.h>                         // user configurations
-#include <system.h>                         // system functions
-#include <delay.h>                          // delay functions
-#include <neo.h>                            // NeoPixel functions
-#include <usb_conkbd.h>                     // USB HID consumer keyboard functions
+#include <config.h>
+#include <system.h>
+#include <delay.h>
+#include <neo.h>
+#include <usb_conkbd.h>
+#include <mythic.h>
 
-// Prototypes for used interrupts
 void USB_interrupt(void);
 void USB_ISR(void) __interrupt(INT_NO_USB) {
   USB_interrupt();
 }
 
 // ===================================================================================
-// NeoPixel Functions
+// LEDs: one colour per LED, written in one go
 // ===================================================================================
+__idata uint8_t ledR[3], ledG[3], ledB[3];
 
-// NeoPixel variables
-__idata uint8_t neo1 = 127;                 // brightness of NeoPixel 1
-__idata uint8_t neo2 = 127;                 // brightness of NeoPixel 2
-__idata uint8_t neo3 = 127;                 // brightness of NeoPixel 3
-
-// Update NeoPixels
-void NEO_update(void) {
-  EA = 0;                                   // disable interrupts
-  NEO_writeColor(neo1, 0, 0);               // NeoPixel 1 lights up red
-  NEO_writeColor(0, neo2, 0);               // NeoPixel 2 lights up green
-  NEO_writeColor(0, 0, neo3);               // NeoPixel 3 lights up blue
-  EA = 1;                                   // enable interrupts
+void LED_show(void) {
+  uint8_t i;
+  EA = 0;                                   // WS2812 timing: no interrupt while sending
+  for(i = 0; i < 3; i++) NEO_writeColor(ledR[i], ledG[i], ledB[i]);
+  EA = 1;
 }
 
-// Read EEPROM (stolen from https://github.com/DeqingSun/ch55xduino/blob/ch55xduino/ch55xduino/ch55x/cores/ch55xduino/eeprom.c)
-uint8_t eeprom_read_byte (uint8_t addr){
-  ROM_ADDR_H = DATA_FLASH_ADDR >> 8;
-  ROM_ADDR_L = addr << 1; //Addr must be even
-  ROM_CTRL = ROM_CMD_READ;
-  return ROM_DATA_L;
+void LED_set(uint8_t i, uint8_t r, uint8_t g, uint8_t b) {
+  ledR[i] = r; ledG[i] = g; ledB[i] = b;
+}
+
+// LED i in the colour of number n, at level/128 of its brightness (level 0..128)
+void LED_number(uint8_t i, uint8_t n, uint8_t level) {
+  LED_set(i, ((uint16_t)MK_red(n) * level) >> 7, ((uint16_t)MK_green(n) * level) >> 7,
+          ((uint16_t)MK_blue(n) * level) >> 7);
+}
+
+void LED_off(void) {
+  uint8_t i;
+  for(i = 0; i < 3; i++) LED_set(i, 0, 0, 0);
+}
+
+// The number as 3 bits (LED 1 = 1, LED 2 = 2, LED 3 = 4), in its colour.
+// 0 shows on all three, dimmer, so the display never looks dead.
+void LED_bits(uint8_t n, uint8_t level) {
+  uint8_t i;
+  for(i = 0; i < 3; i++) {
+    if(n == 0) LED_number(i, 0, level >> 2);
+    else if(n & (1 << i)) LED_number(i, n, level);
+    else LED_set(i, 0, 0, 0);
+  }
 }
 
 // ===================================================================================
-// Main Function
+// Inputs: 3 keys, knob switch, knob turn
 // ===================================================================================
+#define KEY_BITS() ((!PIN_read(PIN_KEY1)) | ((!PIN_read(PIN_KEY2)) << 1) | ((!PIN_read(PIN_KEY3)) << 2))
+
+__bit encLastA;
+
+// +1 clockwise, -1 counter-clockwise, 0 no step. Upstream's decoding (B on the falling
+// edge of A), without its busy wait: a knob left between two detents with A low used to
+// hold the loop until the watchdog reset the pad.
+int8_t ENC_read(void) {
+  __bit a = PIN_read(PIN_ENC_A);
+  int8_t step = 0;
+  if(encLastA && !a) step = PIN_read(PIN_ENC_B) ? 1 : -1;
+  encLastA = a;
+  return step;
+}
+
+// ===================================================================================
+// Player number mode: 3 keys held at start-up
+// ===================================================================================
+// Each key flips its bit, the knob steps the number, the knob press saves and restarts
+// the pad (the host reads the USB strings again). The lit LEDs blink while the number
+// is not saved, unlike the steady display at start-up. Unplugging saves nothing.
+void playerMode(void) {
+  uint8_t value = MK_player();
+  uint8_t keys = KEY_BITS();                // held to get here: no flip on release
+  uint8_t now, pressed, t = 0;
+  __bit swLast = !PIN_read(PIN_ENC_SW);
+  int8_t step;
+
+  encLastA = PIN_read(PIN_ENC_A);
+  while(1) {
+    now = KEY_BITS();
+    pressed = now & ~keys;                  // keys that went down
+    keys = now;
+    value ^= pressed;                       // bit 0..2 = key 1..3
+    step = ENC_read();
+    if(step) value = (value + step) & 7;
+
+    if(!PIN_read(PIN_ENC_SW) && !swLast) {  // knob press: save
+      MK_savePlayer(value);
+      for(t = 0; t < 2; t++) {              // two green blinks: saved
+        LED_off(); LED_show(); DLY_ms(150);
+        LED_set(0, 0, 40, 0); LED_set(1, 0, 40, 0); LED_set(2, 0, 40, 0); LED_show(); DLY_ms(150);
+      }
+      LED_off(); LED_show();
+      RST_now();
+    }
+    swLast = !PIN_read(PIN_ENC_SW);
+
+    if(t & 0x40) LED_bits(value, 128);      // blink about 3 times a second
+    else LED_off();
+    LED_show();
+    t++;
+    DLY_ms(5);
+  }
+}
+
+// ===================================================================================
+// Main
+// ===================================================================================
+#define CHASER_TICKS   180                  // about 1 s of chaser
+#define SHOW_TICKS     1800                 // then about 10 s of the player number
+
 void main(void) {
-  // Variables
-  __bit key1last = 0;                       // last state of key 1
-  __bit key2last = 0;                       // last state of key 2
-  __bit key3last = 0;                       // last state of key 3
-  __bit knobswitchlast = 0;                 // last state of knob switch
-  __idata uint8_t i;                        // temp variable
-  uint8_t currentKnobKey;                   // current key to be sent by knob
+  uint8_t player, keys, now, pressed, i;
+  __idata uint8_t flash[3];                 // key press flash, per LED
+  uint16_t tick = 0;
+  __bit swLast;
+  int8_t step;
 
-  // Enter bootloader if key 1 is pressed
-  NEO_init();                               // init NeoPixels
-  if(!PIN_read(PIN_KEY1)) {                 // key 1 pressed?
-    NEO_latch();                            // make sure pixels are ready
-    for(i=9; i; i--) NEO_sendByte(127);     // light up all pixels
-    BOOT_now();                             // enter bootloader
+  CLK_config();                             // 16 MHz first: the LED timing needs it
+  DLY_ms(5);
+  NEO_init();
+  LED_off(); LED_show();
+
+  keys = KEY_BITS();
+  if(keys == 7) playerMode();               // never returns (restarts)
+  if(keys & 1) {                            // key 1: bootloader
+    for(i = 0; i < 3; i++) LED_set(i, 60, 60, 60);
+    LED_show();
+    BOOT_now();
   }
 
-  // Setup
-  CLK_config();                             // configure system clock
-  DLY_ms(5);                                // wait for clock to settle
-  KBD_init();                               // init USB HID keyboard
-  WDT_start();                              // start watchdog timer
+  for(i = 0; i < 3; i++) flash[i] = 0;
+  player = MK_player();
+  KBD_init();
+  WDT_start();                              // about 1 s at 16 MHz: fed every loop
+  swLast = !PIN_read(PIN_ENC_SW);           // held at start-up: not a press
+  encLastA = PIN_read(PIN_ENC_A);
 
-  // TODO: Read eeprom for key characters
-  char key1_char = (char)eeprom_read_byte(0);
-  char key2_char = (char)eeprom_read_byte(1);
-  char key3_char = (char)eeprom_read_byte(2);
-  char knobsw_char = (char)eeprom_read_byte(3);
-  char knobclockwise_char = (char)eeprom_read_byte(4);
-  char knobcounterclockwise_char = (char)eeprom_read_byte(5);
-
-  // Loop
   while(1) {
-    // Handle key 1
-    if(!PIN_read(PIN_KEY1) != key1last) {   // key 1 state changed?
-      key1last = !key1last;                 // update last state flag
-      if(key1last) {                        // key was pressed?
-        neo1 = 127;                         // light up corresponding NeoPixel
-        NEO_update();                       // update NeoPixels NOW!
-        KBD_type(key1_char);                // press and release
+    // Keys
+    now = KEY_BITS();
+    pressed = now & ~keys;
+    keys = now;
+    for(i = 0; i < 3; i++) {
+      if(pressed & (1 << i)) {
+        flash[i] = 128;
+        KBD_type(MK_key(player, MK_KEY1 + i));
       }
-      else {                                // key was released?
-                                            // nothing to do in this case
-      }
-    }
-    else if(key1last) {                     // key still being pressed?
-      neo1 = 127;                           // keep NeoPixel on
     }
 
-    // Handle key 2
-    if(!PIN_read(PIN_KEY2) != key2last) {   // key 2 state changed?
-      key2last = !key2last;                 // update last state flag
-      if(key2last) {                        // key was pressed?
-        neo2 = 127;                         // light up corresponding NeoPixel
-        NEO_update();                       // update NeoPixels NOW!
-        KBD_type(key2_char);                // press and release
-      }
-      else {                                // key was released?
-                                            // nothing to do in this case
-      }
-    }
-    else if(key2last) {                     // key still being pressed?
-      neo2 = 127;                           // keep NeoPixel on
-    }
+    // Knob press and turn
+    if(!PIN_read(PIN_ENC_SW) && !swLast) KBD_type(MK_key(player, MK_KNOB_SW));
+    swLast = !PIN_read(PIN_ENC_SW);
+    step = ENC_read();
+    if(step > 0) KBD_type(MK_key(player, MK_KNOB_CW));
+    else if(step < 0) KBD_type(MK_key(player, MK_KNOB_CCW));
 
-    // Handle key 3
-    if(!PIN_read(PIN_KEY3) != key3last) {   // key 3 state changed?
-      key3last = !key3last;                 // update last state flag
-      if(key3last) {                        // key was pressed?
-        neo3 = 127;                         // light up corresponding NeoPixel
-        NEO_update();                       // update NeoPixels NOW!
-        KBD_type(key3_char);                // press and release
-      }
-      else {                                // key was released?
-                                            // nothing to do in this case
+    // LEDs: start-up chaser, then the player number, then dark; a pressed key flashes
+    // in the player's colour and fades.
+    if(tick < CHASER_TICKS) {
+      LED_off();
+      LED_number((tick / 20) % 3, 7, 128);  // white dot running over the 3 LEDs
+    }
+    else if(tick < CHASER_TICKS + SHOW_TICKS) {
+      if(player == 0) LED_bits(0, (tick & 0x40) ? 128 : 0);  // not set: blinks orange
+      else LED_bits(player, 128);           // steady: the saved setting
+    }
+    else LED_off();
+    for(i = 0; i < 3; i++) {
+      if(flash[i]) {
+        LED_number(i, player, flash[i]);
+        flash[i] -= flash[i] > 4 ? 4 : flash[i];
       }
     }
-    else if(key3last) {                     // key still being pressed?
-      neo3 = 127;                           // keep NeoPixel on
-    }
+    LED_show();
 
-    // Handle knob switch
-    if(!PIN_read(PIN_ENC_SW) != knobswitchlast) {
-      knobswitchlast = !knobswitchlast;
-      if(knobswitchlast) {
-        NEO_update();
-        KBD_type(knobsw_char);
-      }
-      else {
-      }
-    }
-    else if(knobswitchlast) {
-    }
-
-    // Handle knob
-    currentKnobKey = 0;                              // clear key variable
-    if(!PIN_read(PIN_ENC_A)) {                       // encoder turned ?
-      if(PIN_read(PIN_ENC_B)) {
-        currentKnobKey = knobclockwise_char;         // clockwise?
-      }
-      else {
-        currentKnobKey = knobcounterclockwise_char;  // counter-clockwise?
-      }
-      DLY_ms(10);                                    // debounce
-      while(!PIN_read(PIN_ENC_A));                   // wait until next detent
-    }
-
-    if(currentKnobKey) {
-      KBD_press(currentKnobKey);                     // press corresponding key ...
-    }
-    else {
-      KBD_releaseAll();                              // ... or release last key
-    }
-
-    // Update NeoPixels
-    NEO_update();
-    if(neo1) neo1--;                        // fade down NeoPixel
-    if(neo2) neo2--;                        // fade down NeoPixel
-    if(neo3) neo3--;                        // fade down NeoPixel
-    DLY_ms(5);                              // latch and debounce
-    WDT_reset();                            // reset watchdog
+    if(tick < CHASER_TICKS + SHOW_TICKS) tick++;
+    DLY_ms(5);
+    WDT_reset();
   }
 }

@@ -57,6 +57,17 @@ void USB_EP0_SETUP(void) {
     else {                                        // standard request
       switch(SetupReq) {                          // request ccfType
         case USB_GET_DESCRIPTOR:
+          #ifdef USB_STR_DESCR_ram
+          if(USB_setupBuf->wValueH == USB_DESCR_TYP_STRING
+             && (USB_setupBuf->wValueL == 2 || USB_setupBuf->wValueL == 3)) {
+            // Built straight into EP0_buffer (it overwrites the setup packet, read above).
+            // Shorter than EP0_SIZE: one packet, nothing left for USB_EP0_IN.
+            len = USB_STR_DESCR_ram(USB_setupBuf->wValueL, EP0_buffer);
+            if(SetupLen < len) len = SetupLen;
+            SetupLen = 0;
+            break;
+          }
+          #endif
           switch(USB_setupBuf->wValueH) {
 
             case USB_DESCR_TYP_DEVICE:            // Device Descriptor
@@ -296,7 +307,9 @@ void USB_EP0_IN(void) {
 
     case USB_GET_DESCRIPTOR:
       len = SetupLen >= EP0_SIZE ? EP0_SIZE : SetupLen;
-      USB_EP0_copyDescr(len);                     // copy descriptor to Ep0                                
+      // len 0 (the transfer ended on a full packet): copy nothing. The copy loop counts
+      // with djnz, so 0 would copy 256 bytes past EP0_buffer.
+      if(len) USB_EP0_copyDescr(len);             // copy descriptor to Ep0
       SetupLen  -= len;
       pDescr    += len;
       UEP0_T_LEN = len;

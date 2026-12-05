@@ -72,3 +72,8 @@ extern __code uint16_t InterfDescr[];
 #define USB_STR_DESCR_i3    (uint8_t*)SerDescr
 #define USB_STR_DESCR_i4    (uint8_t*)InterfDescr
 #define USB_STR_DESCR_ix    (uint8_t*)SerDescr
+
+// Mythic Keys: strings 2 (product) and 3 (serial) are built at run time into EP0_buffer
+// (player number, chip ID), not read from code space.
+#include "mythic.h"
+#define USB_STR_DESCR_ram(index, buf) MK_stringDescr(index, buf)

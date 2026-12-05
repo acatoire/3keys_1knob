@@ -13,6 +13,7 @@
 // ===================================================================================
 
 volatile __bit HID_EP1_writeBusyFlag = 0;                   // upload pointer busy flag
+extern uint8_t UsbConfig;                                   // set by SET_CONFIGURATION
 
 // ===================================================================================
 // Front End Functions
@@ -27,7 +28,14 @@ void HID_init(void) {
 // Send HID report
 void HID_sendReport(__xdata uint8_t* buf, uint8_t len) {
   uint8_t i;
-  while(HID_EP1_writeBusyFlag);                             // wait for ready to write
+  uint16_t wait = 0;
+  // Not configured yet (no host, or still enumerating): the host would never poll and
+  // the busy flag would never clear. And a host that stops polling (suspend) must not
+  // hang the pad until the watchdog resets it: drop the report after about 40 ms.
+  if(!UsbConfig) return;
+  while(HID_EP1_writeBusyFlag) {                            // wait for ready to write
+    if(++wait == 0) return;
+  }
   for(i=0; i<len; i++) EP1_buffer[i] = buf[i];              // copy report to EP1 buffer
   UEP1_T_LEN = len;                                         // set length to upload
   HID_EP1_writeBusyFlag = 1;                                // set busy flag

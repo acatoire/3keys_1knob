@@ -39,7 +39,8 @@ pad keeps its serial whatever it is set to. Today `SERIAL_STR` is a fixed string
 
 **Player number: chosen on the pad, stored in data flash.** It says which seat the pad is for
 (1 to 5; 0 = not set). It is what decides the pad's keys: one binary for every pad, and the pad
-sends its seat's letters from the key map (player 3: J K L, N, F3; knob press Enter). No key
+sends its seat's letters from the key map (player 3: J K L, N, F3; knob press Enter). Not set
+(0) or 6-7: the pad sends nothing, and its LEDs blink orange at start-up. No key
 config per pad, no register at flash time: set the number on the pad, done. It also goes in the
 USB product string (`Mythic Keys P3`), so the computer tools and the app can show it.
 
@@ -128,10 +129,10 @@ interface staying a keyboard. That is the biggest change (`usb_descr.c`, `usb_ha
 
 | Byte | Content |
 |---|---|
-| 0-5 | Upstream: key 1, 2, 3, knob press, knob cw, knob ccw (kept for compatibility) |
+| 0-5 | Upstream: key 1, 2, 3, knob press, knob cw, knob ccw (not read any more) |
 | 6 | Player number (0 = not set) |
 | 7 | Layer (1-3) |
-| 8 | Format version |
+| 8 | Format marker `0x4D` ('M'): without it the player number reads as 0 |
 
 ## Build and flash (macOS)
 
@@ -157,6 +158,42 @@ make flash OBJCOPY=/opt/homebrew/opt/binutils/bin/objcopy WCHISP=".venv/bin/pyth
 
 Flashing is not tried yet. Whether macOS needs sudo for the bootloader (`4348:55e0`) is not known.
 The vendor firmware cannot be read back: a flashed pad does not go back.
+
+## Audit of upstream (2026-12-05)
+
+Read before changing anything: `3keys_1knob.c` and `include/` (USB handler, HID, keyboard,
+NeoPixel, system). Found, and fixed in this branch unless said:
+
+- **Knob busy wait.** `while(!PIN_read(PIN_ENC_A));` waited for the next detent without feeding
+  the watchdog (about 1 s at 16 MHz): a knob left between two detents with A low froze the keys,
+  then reset the pad. Fixed: edge detection, no wait.
+- **A release report every loop.** With the knob still, the loop sent `KBD_releaseAll()` every
+  5 ms, so the pad talked to the host non-stop and the loop ran at the host's polling pace. Fixed:
+  reports only on a key event.
+- **`USB_EP0_copyDescr(0)` copies 256 bytes.** Its loop counts with `djnz`; a descriptor transfer
+  ending on a full 64-byte packet calls it with 0 and writes past `EP0_buffer` (over the endpoint
+  buffers). Latent with upstream's descriptors. Fixed: no copy for 0.
+- **`HID_sendReport` waits forever** when the host does not poll (not configured yet, or
+  suspended): the pad hangs until the watchdog resets it. Fixed: nothing sent before
+  configuration, and a report waiting more than about 40 ms is dropped.
+- **Bootloader LEDs before the clock is set.** Upstream lit the LEDs in white before
+  `CLK_config()`, at the default 6 MHz, while the NeoPixel timing is written for 16 MHz: the
+  colour was not reliable. Fixed: clock first.
+- **Keys from Data-Flash as left by the vendor.** On a pad flashed over the vendor firmware, bytes
+  0-5 hold whatever the vendor left: random keys. Our firmware no longer reads them.
+- Not changed: the keyboard interface says "boot keyboard" while its reports carry a report ID
+  (fine for phones and computers in report mode, wrong for a BIOS); the same VID/PID as the vendor
+  firmware (`1189:8890`), so `ch57x-keyboard-tool` still lists the pad as a `ch57x-2` and its
+  uploads do nothing; the knob decoding (B on the falling edge of A) counts one step per detent
+  on upstream's encoder, to check on ours.
+
+## Status of this branch
+
+Built, not flashed: nothing is tried on a pad yet. Done: serial from the chip ID, product string
+with the player number, player number mode (3 keys at start-up), keys per seat, start-up chaser
+and 10 s of the player number, key press flash in the player's colour. Not done: layer mode, LED
+modes driven by the game. To check on a pad: the chip ID read (`0x3FFC`), the knob direction,
+the LED order (LED 1 under key 1?), the timings (a loop is about 5 ms).
 
 ## First steps
 
