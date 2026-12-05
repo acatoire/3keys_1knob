@@ -49,16 +49,17 @@ void MK_savePlayer(uint8_t player) {
 
 // -----------------------------------------------------------------------------------
 // Key map (mythic-tools-specs, physical controller): knob right = life +1, knob left =
-// life -1, key 1 = end of turn, key 2 = to define, key 3 = to define (F1..F5), knob
-// press = Enter (next turn). Only keys that sit at the same place on QWERTY and AZERTY.
+// life -1, key 1 = end of turn, key 2 = to define, key 3 = numpad 1..5 (the player number,
+// readable on a computer), knob press = Enter (next turn). Only keys that sit at the same
+// place on QWERTY and AZERTY.
 // -----------------------------------------------------------------------------------
 __code uint8_t MK_SEAT_KEYS[MK_SEATS][6] = {
-  // key 1, key 2, key 3,       knob press,     cw,  ccw
-  {  'd',   'e',   KBD_KEY_F1,  KBD_KEY_RETURN, 'b', 'c' },  // player 1
-  {  'h',   'i',   KBD_KEY_F2,  KBD_KEY_RETURN, 'f', 'g' },  // player 2
-  {  'l',   'n',   KBD_KEY_F3,  KBD_KEY_RETURN, 'j', 'k' },  // player 3
-  {  'r',   's',   KBD_KEY_F4,  KBD_KEY_RETURN, 'o', 'p' },  // player 4
-  {  'v',   'x',   KBD_KEY_F5,  KBD_KEY_RETURN, 't', 'u' },  // player 5
+  // key 1, key 2, key 3,         knob press,     cw,  ccw
+  {  'd',   'e',   KBD_KEY_KP_1, KBD_KEY_RETURN, 'b', 'c' },  // player 1
+  {  'h',   'i',   KBD_KEY_KP_2, KBD_KEY_RETURN, 'f', 'g' },  // player 2
+  {  'l',   'n',   KBD_KEY_KP_3, KBD_KEY_RETURN, 'j', 'k' },  // player 3
+  {  'r',   's',   KBD_KEY_KP_4, KBD_KEY_RETURN, 'o', 'p' },  // player 4
+  {  'v',   'x',   KBD_KEY_KP_5, KBD_KEY_RETURN, 't', 'u' },  // player 5
 };
 
 uint8_t MK_key(uint8_t player, uint8_t control) {

@@ -54,6 +54,11 @@ uint8_t KBD_getState(void);           // get keyboard status LEDs
 #define KBD_KEY_HOME        0xD2
 #define KBD_KEY_END         0xD5
 #define KBD_KEY_CAPS_LOCK   0xC1
+#define KBD_KEY_KP_1        0xE1   // numpad 1..5: HID usage 0x59..0x5D + 136
+#define KBD_KEY_KP_2        0xE2
+#define KBD_KEY_KP_3        0xE3
+#define KBD_KEY_KP_4        0xE4
+#define KBD_KEY_KP_5        0xE5
 #define KBD_KEY_F1          0xC2
 #define KBD_KEY_F2          0xC3
 #define KBD_KEY_F3          0xC4

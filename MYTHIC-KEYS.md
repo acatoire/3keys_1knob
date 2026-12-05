@@ -39,7 +39,7 @@ pad keeps its serial whatever it is set to. Today `SERIAL_STR` is a fixed string
 
 **Player number: chosen on the pad, stored in data flash.** It says which seat the pad is for
 (1 to 5; 0 = not set). It is what decides the pad's keys: one binary for every pad, and the pad
-sends its seat's letters from the key map (player 3: J K L, N, F3; knob press Enter). Not set
+sends its seat's keys from the key map (player 3: J K L, N, numpad 3; knob press Enter). Not set
 (0) or 6-7: the pad sends nothing, and its LEDs blink orange at start-up. No key
 config per pad, no register at flash time: set the number on the pad, done. It also goes in the
 USB product string (`Mythic Keys P3`), so the computer tools and the app can show it.
@@ -124,6 +124,37 @@ pressed, memo (press on, press off), disco, player dead (red, or a red flat line
 (winner chaser, losers blink red). Key and memo work on the pad alone. The others follow the
 game, so the phone must send them: a second HID interface with an output report, the keyboard
 interface staying a keyboard. That is the biggest change (`usb_descr.c`, `usb_handler.c`).
+
+## Key 3: the numpad
+
+Key 3 sends the player's number on the numpad (player 3: numpad 3), so a computer shows which pad
+typed. The numpad does not depend on the keyboard layout (QWERTY, AZERTY). The Android app matches
+the physical key (scan code), so it reads numpad 3 whatever Num Lock is. On a Windows or Linux
+computer with Num Lock off, the numpad sends End, Down, Page Down, Left and nothing for 5: the
+digit only shows with Num Lock on (the computer's setting, not the pad's). macOS has no Num Lock.
+
+## The vendor's USB layout (read 2026-12-05)
+
+A pad on the vendor firmware has 4 HID interfaces: 0 boot keyboard (IN `0x81`, 64 bytes), 1 the
+config interface (OUT `0x02`, 64 bytes, no IN), 2 (IN `0x83`, 4 bytes, media keys probably), 3 boot
+mouse (IN `0x82`, 4 bytes). `ch57x-keyboard-tool` looks for an interrupt endpoint `0x02` and writes
+its 64-byte messages there; on macOS it needs no sudo because that interface is not the keyboard.
+Upstream's firmware has one interface, a keyboard whose OUT endpoint `0x02` carries the Num Lock /
+Caps Lock LEDs: the tool would find it, but macOS holds the keyboard, so the upload would need
+sudo. To be programmable like the vendor's pad without sudo, copy the vendor's layout: a separate
+config interface with OUT `0x02`, and the keyboard's LED endpoint elsewhere.
+
+## Modes 0 and 6 (decided 2026-12-05, not built)
+
+- **0: like the vendor.** The pad keeps the vendor's USB ID and copies its USB layout, config
+  interface included, so `ch57x-keyboard-tool` programs it as a `ch57x-2`, without sudo on macOS.
+  The pad decodes the tool's messages (`03 fe` start, `03 <key> <layer|kind> …`, `03 aa aa` end)
+  and keeps the keys in Data-Flash: one key with its modifiers, or a media key, per control,
+  3 layers (the tool's 5-key sequences do not fit in 128 bytes). Until the tool has sent keys,
+  the pad sends nothing and blinks orange.
+- **6: like upstream.** Keys from Data-Flash bytes 0-5, set with `isp55e0` in bootloader mode.
+  Bytes 0-5 are cleared at the first save of the player number, so the vendor's leftovers never
+  become keys: set number 6 first, then run `isp55e0`.
 
 ## Data flash layout (proposed)
 
