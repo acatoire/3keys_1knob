@@ -35,7 +35,7 @@ __code USB_CFG_DESCR_HID CfgDescr = {
     .bLength            = sizeof(USB_CFG_DESCR),  // size of the descriptor in bytes
     .bDescriptorType    = USB_DESCR_TYP_CONFIG,   // configuration descriptor: 0x02
     .wTotalLength       = sizeof(CfgDescr),       // total length in bytes
-    .bNumInterfaces     = 1,                      // number of interfaces: 1
+    .bNumInterfaces     = 2,                      // keyboard, vendor config
     .bConfigurationValue= 1,                      // value to select this configuration
     .iConfiguration     = 0,                      // no configuration string descriptor
     .bmAttributes       = 0x80,                   // attributes = bus powered, no wakeup
@@ -48,7 +48,7 @@ __code USB_CFG_DESCR_HID CfgDescr = {
     .bDescriptorType    = USB_DESCR_TYP_INTERF,   // interface descriptor: 0x04
     .bInterfaceNumber   = 0,                      // number of this interface: 0
     .bAlternateSetting  = 0,                      // value used to select alternative setting
-    .bNumEndpoints      = 2,                      // number of endpoints used: 2
+    .bNumEndpoints      = 1,                      // IN only: the LEDs come over EP0
     .bInterfaceClass    = USB_DEV_CLASS_HID,      // interface class: HID (0x03)
     .bInterfaceSubClass = 1,                      // boot interface
     .bInterfaceProtocol = 1,                      // keyboard
@@ -76,11 +76,34 @@ __code USB_CFG_DESCR_HID CfgDescr = {
     .bInterval          = 10                      // polling intervall in ms
   },
 
-  // Endpoint Descriptor: Endpoint 2 (OUT, Interrupt)
+  // Interface 1: the vendor's config interface (ch57x-keyboard-tool writes to it)
+  .interface1 = {
+    .bLength            = sizeof(USB_ITF_DESCR),
+    .bDescriptorType    = USB_DESCR_TYP_INTERF,
+    .bInterfaceNumber   = 1,
+    .bAlternateSetting  = 0,
+    .bNumEndpoints      = 1,                      // OUT 0x02 only, as the vendor's
+    .bInterfaceClass    = USB_DEV_CLASS_HID,
+    .bInterfaceSubClass = 0,                      // not boot
+    .bInterfaceProtocol = 0,
+    .iInterface         = 0
+  },
+
+  .hid1 = {
+    .bLength            = sizeof(USB_HID_DESCR),
+    .bDescriptorType    = USB_DESCR_TYP_HID,
+    .bcdHID             = 0x0100,                 // as the vendor's
+    .bCountryCode       = 0,
+    .bNumDescriptors    = 1,
+    .bDescriptorTypeX   = 34,                     // report
+    .wDescriptorLength  = sizeof(ConfigReportDescr)
+  },
+
+  // Endpoint Descriptor: Endpoint 2 (OUT, Interrupt), interface 1
   .ep2OUT = {
     .bLength            = sizeof(USB_ENDP_DESCR), // size of the descriptor in bytes: 7
     .bDescriptorType    = USB_DESCR_TYP_ENDP,     // endpoint descriptor: 0x05
-    .bEndpointAddress   = USB_ENDP_ADDR_EP2_OUT,  // endpoint: 1, direction: IN (0x82)
+    .bEndpointAddress   = USB_ENDP_ADDR_EP2_OUT,  // endpoint: 2, direction: OUT (0x02)
     .bmAttributes       = USB_ENDP_TYPE_INTER,    // transfer type: interrupt (0x03)
     .wMaxPacketSize     = EP2_SIZE,               // max packet size
     .bInterval          = 10                      // polling intervall in ms
@@ -141,6 +164,29 @@ __code uint8_t ReportDescr[] ={
 };
 
 __code uint8_t ReportDescrLen = sizeof(ReportDescr);
+
+// Interface 1, byte for byte the vendor's
+__code uint8_t ConfigReportDescr[] = {
+    0x06, 0x00, 0xff,              // USAGE_PAGE (Vendor Defined 0xFF00)
+    0x09, 0x01,                    // USAGE (1)
+    0xa1, 0x01,                    // COLLECTION (Application)
+    0x85, 0x03,                    //   REPORT_ID (3)
+    0x09, 0x02,                    //   USAGE (2)
+    0x15, 0x00,                    //   LOGICAL_MINIMUM (0)
+    0x26, 0x00, 0xff,              //   LOGICAL_MAXIMUM (0xff00, as the vendor's)
+    0x75, 0x08,                    //   REPORT_SIZE (8)
+    0x95, 0x40,                    //   REPORT_COUNT (64)
+    0x81, 0x06,                    //   INPUT (Data,Var,Rel)
+    0x09, 0x02,                    //   USAGE (2)
+    0x15, 0x00,                    //   LOGICAL_MINIMUM (0)
+    0x26, 0x00, 0xff,              //   LOGICAL_MAXIMUM (0xff00)
+    0x75, 0x08,                    //   REPORT_SIZE (8)
+    0x95, 0x40,                    //   REPORT_COUNT (64)
+    0x91, 0x06,                    //   OUTPUT (Data,Var,Rel)
+    0xc0                           // END_COLLECTION
+};
+
+__code uint8_t ConfigReportDescrLen = sizeof(ConfigReportDescr);
 
 // ===================================================================================
 // String Descriptors

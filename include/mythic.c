@@ -5,7 +5,6 @@
 #include "ch554.h"
 #include "usb.h"
 #include "mythic.h"
-#include "usb_conkbd.h"
 
 // -----------------------------------------------------------------------------------
 // Data-Flash (after ch55xduino's eeprom.c): byte n is at DATA_FLASH_ADDR + 2n.
@@ -35,36 +34,8 @@ void MK_flashWrite(uint8_t addr, uint8_t value) {
   EA = ea;
 }
 
-uint8_t MK_player(void) {
-  uint8_t p;
-  if(MK_flashRead(MK_FLASH_VERSION) != MK_FORMAT) return 0;  // blank or another layout
-  p = MK_flashRead(MK_FLASH_PLAYER);
-  return p > 7 ? 0 : p;
-}
-
-void MK_savePlayer(uint8_t player) {
-  MK_flashWrite(MK_FLASH_PLAYER, player & 7);
-  MK_flashWrite(MK_FLASH_VERSION, MK_FORMAT);
-}
-
-// -----------------------------------------------------------------------------------
-// Key map (mythic-tools-specs, physical controller): knob right = life +1, knob left =
-// life -1, key 1 = end of turn, key 2 = to define, key 3 = numpad 1..5 (the player number,
-// readable on a computer), knob press = Enter (next turn). Only keys that sit at the same
-// place on QWERTY and AZERTY.
-// -----------------------------------------------------------------------------------
-__code uint8_t MK_SEAT_KEYS[MK_SEATS][6] = {
-  // key 1, key 2, key 3,         knob press,     cw,  ccw
-  {  'd',   'e',   KBD_KEY_KP_1, KBD_KEY_RETURN, 'b', 'c' },  // player 1
-  {  'h',   'i',   KBD_KEY_KP_2, KBD_KEY_RETURN, 'f', 'g' },  // player 2
-  {  'l',   'n',   KBD_KEY_KP_3, KBD_KEY_RETURN, 'j', 'k' },  // player 3
-  {  'r',   's',   KBD_KEY_KP_4, KBD_KEY_RETURN, 'o', 'p' },  // player 4
-  {  'v',   'x',   KBD_KEY_KP_5, KBD_KEY_RETURN, 't', 'u' },  // player 5
-};
-
-uint8_t MK_key(uint8_t player, uint8_t control) {
-  if(player >= 1 && player <= MK_SEATS) return MK_SEAT_KEYS[player - 1][control];
-  return 0;                                   // KBD_type(0) sends nothing
+void MK_flashUpdate(uint8_t addr, uint8_t value) {
+  if(MK_flashRead(addr) != value) MK_flashWrite(addr, value);
 }
 
 // -----------------------------------------------------------------------------------

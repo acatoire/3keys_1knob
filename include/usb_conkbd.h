@@ -11,6 +11,7 @@
 void KBD_press(uint8_t key);          // press a key on keyboard
 void KBD_release(uint8_t key);        // release a key on keyboard
 void KBD_type(uint8_t key);           // press and release a key on keyboard
+void KBD_typeCode(uint8_t modifiers, uint8_t code);  // press and release a raw HID key
 void KBD_releaseAll(void);            // release all keys on keyboard
 void KBD_print(char* str);            // type some text on the keyboard
 

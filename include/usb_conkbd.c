@@ -102,6 +102,20 @@ void KBD_type(uint8_t key) {
 }
 
 // ===================================================================================
+// Press and release a raw HID key: modifier bits and key code (mode 0)
+// ===================================================================================
+void KBD_typeCode(uint8_t modifiers, uint8_t code) {
+  uint8_t i;
+  for(i=8; i; i--) KBD_report[i] = 0;           // one key at a time on this pad
+  KBD_report[1] = modifiers;
+  KBD_report[3] = code;
+  KBD_sendReport();                             // press
+  KBD_report[1] = 0;
+  KBD_report[3] = 0;
+  KBD_sendReport();                             // release
+}
+
+// ===================================================================================
 // Release all keys on keyboard
 // ===================================================================================
 void KBD_releaseAll(void) {
@@ -125,7 +139,7 @@ void CON_press(uint16_t key) {
 
   // Check if key is already present in report
   for(i=1; i<9; i+=2) {
-    if((CON_report[i] == key & 0xFF) && (CON_report[i+1] == key >> 8)) return;
+    if((CON_report[i] == (key & 0xFF)) && (CON_report[i+1] == key >> 8)) return;
   }
 
   // Find an empty slot, insert key and transmit report
@@ -147,7 +161,9 @@ void CON_release(uint16_t key) {
 
   // Delete key in report
   for(i=1; i<9; i+=2) {
-    if((CON_report[i] == key & 0xFF) && (CON_report[i+1] == key >> 8)) {
+    // Parentheses around key & 0xFF: without them (upstream) the test compared the
+    // whole key to one byte, and a key above 0xFF (calculator 0x192) was never released.
+    if((CON_report[i] == (key & 0xFF)) && (CON_report[i+1] == key >> 8)) {
       CON_report[i]   = 0;
       CON_report[i+1] = 0;
     }
@@ -175,6 +191,8 @@ void CON_releaseAll(void) {
 // ===================================================================================
 // Get keyboard status LEDs
 // ===================================================================================
+// Mythic Keys: EP2 is now the vendor config interface, and the host sends the keyboard
+// LEDs over the control endpoint, which the pad ignores. Always 0.
 uint8_t KBD_getState(void) {
-  return EP2_buffer[0];
+  return 0;
 }

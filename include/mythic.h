@@ -1,38 +1,70 @@
 // ===================================================================================
-// Mythic Keys: player number, keys per seat, colours, USB strings (CH552)
+// Mythic Keys: player number, keys per mode, layers, colours, USB strings (CH552)
 // ===================================================================================
 //
-// The player number (1 to 5, 0 = not set) lives in the chip's Data-Flash (128 bytes
-// inside the CH552, used as an EEPROM). It picks the keys the pad sends, from the
-// Mythic Tools key map. The USB serial number comes from the chip's factory ID, so
-// every pad is unique without being set.
+// Everything the pad keeps lives in the chip's Data-Flash (128 bytes inside the CH552,
+// used as an EEPROM). The player number picks what the keys send:
+//   1..5  the Mythic Tools key map, one seat each (keys built into the firmware)
+//   0     like the vendor: the keys ch57x-keyboard-tool uploaded, per layer
+//   6     like upstream: the keys in bytes 0..5, set with isp55e0
+//   7     nothing (spare)
+// The USB serial number comes from the chip's factory ID, so every pad is unique.
 
 #pragma once
 #include <stdint.h>
 
-#define MK_SEATS            5         // players 1..5
-#define MK_FLASH_PLAYER     6         // Data-Flash byte: player number
-#define MK_FLASH_VERSION    8         // Data-Flash byte: format version
+// Data-Flash layout (byte addresses)
+#define MK_FLASH_KEYS       0         // 0..5: mode 6 keys (upstream's layout, isp55e0)
+#define MK_FLASH_PLAYER     6         // player number, 0..7
+#define MK_FLASH_LAYER      7         // layer 1..3, for mode 0
+#define MK_FLASH_VERSION    8         // format marker
+#define MK_FLASH_BINDINGS   16        // mode 0 keys: 3 layers x 6 controls x 3 bytes
+#define MK_FLASH_END        (MK_FLASH_BINDINGS + MK_LAYERS * MK_CONTROLS * 3)
 #define MK_FORMAT           0x4D      // 'M': a vendor's leftover byte is unlikely to match
 
-// Data-Flash, byte addresses 0..127
-uint8_t MK_flashRead(uint8_t addr);
-void    MK_flashWrite(uint8_t addr, uint8_t value);
+#define MK_SEATS            5         // players 1..5
+#define MK_PLAYER_VENDOR    0         // keys from ch57x-keyboard-tool
+#define MK_PLAYER_ISP       6         // keys from isp55e0
+#define MK_LAYERS           3
+#define MK_CONTROLS         6
 
-// Player number saved on the pad: 0 when not set or not valid
-uint8_t MK_player(void);
-void    MK_savePlayer(uint8_t player);
-
-// The 6 keys of the pad, in upstream's order: key 1, key 2, key 3, knob press,
-// knob clockwise, knob counter-clockwise. Seats 1..5 use the key map; any other number
-// sends nothing (0 = not set: the vendor firmware left unknown bytes in Data-Flash).
-uint8_t MK_key(uint8_t player, uint8_t control);
+// The 6 controls, in upstream's order (also the order of bytes 0..5)
 #define MK_KEY1     0
 #define MK_KEY2     1
 #define MK_KEY3     2
 #define MK_KNOB_SW  3
 #define MK_KNOB_CW  4
 #define MK_KNOB_CCW 5
+
+// A mode 0 binding: type, then two bytes
+#define MK_BIND_NONE        0         // sends nothing
+#define MK_BIND_KEY         1         // HID modifiers, HID key code
+#define MK_BIND_MEDIA       2         // consumer usage, low byte, high byte
+
+// Data-Flash, byte addresses 0..127
+uint8_t MK_flashRead(uint8_t addr);
+void    MK_flashWrite(uint8_t addr, uint8_t value);
+void    MK_flashUpdate(uint8_t addr, uint8_t value);   // writes only when it changes
+
+// At power-up: a Data-Flash without our marker (a pad that ran the vendor firmware) is
+// cleared, so the vendor's leftovers never become keys, a player number or a binding.
+void    MK_init(void);
+
+uint8_t MK_player(void);                // 0..7
+void    MK_savePlayer(uint8_t player);
+uint8_t MK_layer(void);                 // 1..3
+void    MK_saveLayer(uint8_t layer);
+
+// Mode 0 bindings (mk_vendor.c)
+uint8_t MK_slot(uint8_t layer, uint8_t control);       // Data-Flash address of a binding
+void    MK_setBinding(uint8_t layer, uint8_t control, uint8_t type, uint8_t a, uint8_t b);
+uint8_t MK_programmed(uint8_t layer);   // 1 when the layer has at least one binding
+// One 64-byte message of ch57x-keyboard-tool (vendor protocol, k8890), from the config
+// interface: key bindings are saved, the rest (start, end, LED) is ignored.
+void    MK_vendorMessage(__xdata const uint8_t* msg, uint8_t len);
+
+// Sends what a control is set to, for this player number and layer
+void    MK_send(uint8_t player, uint8_t layer, uint8_t control);
 
 // Colour of a number 0..7 (0 = not set): red, green, blue components
 uint8_t MK_red(uint8_t n);

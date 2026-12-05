@@ -13,6 +13,8 @@
 // ===================================================================================
 
 volatile __bit HID_EP1_writeBusyFlag = 0;                   // upload pointer busy flag
+volatile __bit HID_EP2_readyFlag = 0;                       // a config message waits
+volatile uint8_t HID_EP2_len;                               // its length
 extern uint8_t UsbConfig;                                   // set by SET_CONFIGURATION
 
 // ===================================================================================
@@ -63,6 +65,7 @@ void HID_reset(void) {
   UEP1_CTRL = bUEP_AUTO_TOG | UEP_T_RES_NAK;
   UEP2_CTRL = bUEP_AUTO_TOG | UEP_R_RES_ACK;
   HID_EP1_writeBusyFlag = 0;
+  HID_EP2_readyFlag = 0;
 }
 
 // Endpoint 1 IN handler (HID report transfer to host)
@@ -72,6 +75,24 @@ void HID_EP1_IN(void) {
   HID_EP1_writeBusyFlag = 0;                                // clear busy flag
 }
 
-// Endpoint 2 OUT handler (HID report transfer from host)
-void HID_EP2_OUT(void) {                                    // auto response
+// Endpoint 2 OUT handler: a message on the vendor config interface (Mythic Keys).
+// The endpoint then answers NAK, so the host holds the next message (and retries) until
+// the main loop has read this one from EP2_buffer and called HID_EP2_next().
+void HID_EP2_OUT(void) {
+  if(U_TOG_OK && USB_RX_LEN) {
+    HID_EP2_len = USB_RX_LEN;
+    HID_EP2_readyFlag = 1;
+    UEP2_CTRL = UEP2_CTRL & ~MASK_UEP_R_RES | UEP_R_RES_NAK;
+  }
+}
+
+// Length of the waiting config message in EP2_buffer, 0 when none
+uint8_t HID_EP2_waiting(void) {
+  return HID_EP2_readyFlag ? HID_EP2_len : 0;
+}
+
+// The waiting message is read: accept the next one
+void HID_EP2_next(void) {
+  HID_EP2_readyFlag = 0;
+  UEP2_CTRL = UEP2_CTRL & ~MASK_UEP_R_RES | UEP_R_RES_ACK;
 }

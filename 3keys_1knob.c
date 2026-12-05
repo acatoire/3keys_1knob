@@ -7,14 +7,17 @@
 // ===================================================================================
 //
 // Start-up, read once (the first that matches wins):
-// - keys 1 + 2 + 3 held: player number mode (set 1..5 on the 3 LEDs, knob press saves)
+// - keys 1 + 2 + 3 held: player number mode (0..7 on the 3 LEDs, knob press saves)
+// - knob held:           layer mode (layer 1..3 for mode 0, knob press saves)
 // - key 1 held:          bootloader, LEDs white (flash a new firmware over USB)
 // - nothing:             normal. The LEDs play a chaser, then show the player number for
 //                        10 s, steady, in its colour. Keys work during the sequence.
 //
-// The pad sends its player's keys from the Mythic Tools key map (include/mythic.c). The
-// USB product string carries the player number ("Mythic Keys P3"), the serial number
-// comes from the chip ID.
+// What the keys send depends on the player number (include/mythic.h): 1..5 the Mythic
+// Tools key map, 0 the keys ch57x-keyboard-tool uploaded (vendor protocol, on a second
+// USB interface copied from the vendor firmware), 6 the keys set with isp55e0. The USB
+// product string carries the player number ("Mythic Keys P3"), the serial number comes
+// from the chip ID.
 //
 // Compilation: CH552, 16 MHz internal clock, SDCC. See MYTHIC-KEYS.md.
 // ===================================================================================
@@ -24,6 +27,7 @@
 #include <delay.h>
 #include <neo.h>
 #include <usb_conkbd.h>
+#include <usb_handler.h>
 #include <mythic.h>
 
 void USB_interrupt(void);
@@ -87,6 +91,17 @@ int8_t ENC_read(void) {
   return step;
 }
 
+// Saved: two green blinks, then restart (the host reads the USB strings again)
+void savedAndRestart(void) {
+  uint8_t i;
+  for(i = 0; i < 2; i++) {
+    LED_off(); LED_show(); DLY_ms(150);
+    LED_set(0, 0, 40, 0); LED_set(1, 0, 40, 0); LED_set(2, 0, 40, 0); LED_show(); DLY_ms(150);
+  }
+  LED_off(); LED_show();
+  RST_now();
+}
+
 // ===================================================================================
 // Player number mode: 3 keys held at start-up
 // ===================================================================================
@@ -111,17 +126,51 @@ void playerMode(void) {
 
     if(!PIN_read(PIN_ENC_SW) && !swLast) {  // knob press: save
       MK_savePlayer(value);
-      for(t = 0; t < 2; t++) {              // two green blinks: saved
-        LED_off(); LED_show(); DLY_ms(150);
-        LED_set(0, 0, 40, 0); LED_set(1, 0, 40, 0); LED_set(2, 0, 40, 0); LED_show(); DLY_ms(150);
-      }
-      LED_off(); LED_show();
-      RST_now();
+      savedAndRestart();
     }
     swLast = !PIN_read(PIN_ENC_SW);
 
     if(t & 0x40) LED_bits(value, 128);      // blink about 3 times a second
     else LED_off();
+    LED_show();
+    t++;
+    DLY_ms(5);
+  }
+}
+
+// ===================================================================================
+// Layer mode: knob held at start-up
+// ===================================================================================
+// Key n picks layer n, the knob steps through 1..3, the knob press (after releasing it)
+// saves and restarts. The layer's LED blinks white while not saved. Layers only change
+// what mode 0 sends (the keys ch57x-keyboard-tool uploaded for that layer).
+void layerMode(void) {
+  uint8_t value = MK_layer();
+  uint8_t keys = KEY_BITS();
+  uint8_t now, pressed, i, t = 0;
+  __bit swLast = !PIN_read(PIN_ENC_SW);     // held to get here: not a press
+  int8_t step;
+
+  encLastA = PIN_read(PIN_ENC_A);
+  while(1) {
+    now = KEY_BITS();
+    pressed = now & ~keys;
+    keys = now;
+    for(i = 0; i < 3; i++) {
+      if(pressed & (1 << i)) value = i + 1;
+    }
+    step = ENC_read();
+    if(step > 0) value = value >= MK_LAYERS ? 1 : value + 1;
+    else if(step < 0) value = value <= 1 ? MK_LAYERS : value - 1;
+
+    if(!PIN_read(PIN_ENC_SW) && !swLast) {  // knob press: save
+      MK_saveLayer(value);
+      savedAndRestart();
+    }
+    swLast = !PIN_read(PIN_ENC_SW);
+
+    LED_off();
+    if(t & 0x40) LED_number(value - 1, 7, 128);
     LED_show();
     t++;
     DLY_ms(5);
@@ -135,7 +184,8 @@ void playerMode(void) {
 #define SHOW_TICKS     1800                 // then about 10 s of the player number
 
 void main(void) {
-  uint8_t player, keys, now, pressed, i;
+  uint8_t player, layer, keys, now, pressed, i, len;
+  __bit programmed;
   __idata uint8_t flash[3];                 // key press flash, per LED
   uint16_t tick = 0;
   __bit swLast;
@@ -145,9 +195,11 @@ void main(void) {
   DLY_ms(5);
   NEO_init();
   LED_off(); LED_show();
+  MK_init();                                // first start after the vendor firmware: clear
 
   keys = KEY_BITS();
   if(keys == 7) playerMode();               // never returns (restarts)
+  if(!PIN_read(PIN_ENC_SW)) layerMode();    // never returns (restarts)
   if(keys & 1) {                            // key 1: bootloader
     for(i = 0; i < 3; i++) LED_set(i, 60, 60, 60);
     LED_show();
@@ -156,6 +208,8 @@ void main(void) {
 
   for(i = 0; i < 3; i++) flash[i] = 0;
   player = MK_player();
+  layer = MK_layer();
+  programmed = player != MK_PLAYER_VENDOR || MK_programmed(layer);
   KBD_init();
   WDT_start();                              // about 1 s at 16 MHz: fed every loop
   swLast = !PIN_read(PIN_ENC_SW);           // held at start-up: not a press
@@ -169,16 +223,26 @@ void main(void) {
     for(i = 0; i < 3; i++) {
       if(pressed & (1 << i)) {
         flash[i] = 128;
-        KBD_type(MK_key(player, MK_KEY1 + i));
+        MK_send(player, layer, MK_KEY1 + i);
       }
     }
 
     // Knob press and turn
-    if(!PIN_read(PIN_ENC_SW) && !swLast) KBD_type(MK_key(player, MK_KNOB_SW));
+    if(!PIN_read(PIN_ENC_SW) && !swLast) MK_send(player, layer, MK_KNOB_SW);
     swLast = !PIN_read(PIN_ENC_SW);
     step = ENC_read();
-    if(step > 0) KBD_type(MK_key(player, MK_KNOB_CW));
-    else if(step < 0) KBD_type(MK_key(player, MK_KNOB_CCW));
+    if(step > 0) MK_send(player, layer, MK_KNOB_CW);
+    else if(step < 0) MK_send(player, layer, MK_KNOB_CCW);
+
+    // ch57x-keyboard-tool writing to the config interface: save, flash the LEDs. Mode 0
+    // reads its keys from Data-Flash at each press, so they work at once.
+    len = HID_EP2_waiting();
+    if(len) {
+      MK_vendorMessage(EP2_buffer, len);
+      HID_EP2_next();
+      for(i = 0; i < 3; i++) flash[i] = 128;
+      if(player == MK_PLAYER_VENDOR) programmed = MK_programmed(layer);
+    }
 
     // LEDs: start-up chaser, then the player number, then dark; a pressed key flashes
     // in the player's colour and fades.
@@ -187,7 +251,7 @@ void main(void) {
       LED_number((tick / 20) % 3, 7, 128);  // white dot running over the 3 LEDs
     }
     else if(tick < CHASER_TICKS + SHOW_TICKS) {
-      if(player == 0) LED_bits(0, (tick & 0x40) ? 128 : 0);  // not set: blinks orange
+      if(!programmed) LED_bits(0, (tick & 0x40) ? 128 : 0);  // mode 0, no keys: blinks orange
       else LED_bits(player, 128);           // steady: the saved setting
     }
     else LED_off();

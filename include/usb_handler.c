@@ -111,7 +111,11 @@ void USB_EP0_SETUP(void) {
 
             #ifdef USB_REPORT_DESCR
             case USB_DESCR_TYP_REPORT:
-              if(USB_setupBuf->wValueL == 0) {
+              if(USB_setupBuf->wValueL == 0 && USB_setupBuf->wIndexL == 1) {
+                pDescr = ConfigReportDescr;       // Mythic Keys: vendor config interface
+                len = ConfigReportDescrLen;
+              }
+              else if(USB_setupBuf->wValueL == 0) {
                 pDescr = USB_REPORT_DESCR;
                 len = USB_REPORT_DESCR_LEN;
               }

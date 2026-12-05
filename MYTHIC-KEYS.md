@@ -3,7 +3,7 @@
 A fork of [biemster/3keys_1knob](https://github.com/biemster/3keys_1knob) (itself built on
 [wagiminator](https://github.com/wagiminator)'s CH552 code, CC BY-SA 3.0) for the physical
 controller of the Mythic Tools life counter: one 3 keys + knob pad per player, all on one USB hub
-plugged into the phone. Ticket: SM-2302. Nothing here is built yet.
+plugged into the phone. Ticket: SM-2302. Built and tested on the computer, not flashed on a pad yet.
 
 ## The pad
 
@@ -13,7 +13,7 @@ Pins from upstream (to check on our board before flashing, a variant exists):
 | Part | Pin |
 |---|---|
 | Key 1, 2, 3 | P1.1, P1.7, P1.6 |
-| Knob A, B, press | P3.0, P3.1, P3.3 |
+| Knob A, B, press | P3.1, P3.0, P3.3 (`config.h`) |
 | 3 RGB LEDs (WS2812), one per key | P3.4 |
 | Bootloader on the vendor firmware | P1.5 (chip pin 3) to GND (chip pin 14) while plugging in |
 
@@ -38,11 +38,19 @@ built from it at start-up (`MK-1A2B3C4D`), so every pad is told apart without a 
 pad keeps its serial whatever it is set to. Today `SERIAL_STR` is a fixed string in `config.h`.
 
 **Player number: chosen on the pad, stored in data flash.** It says which seat the pad is for
-(1 to 5; 0 = not set). It is what decides the pad's keys: one binary for every pad, and the pad
-sends its seat's keys from the key map (player 3: J K L, N, numpad 3; knob press Enter). Not set
-(0) or 6-7: the pad sends nothing, and its LEDs blink orange at start-up. No key
-config per pad, no register at flash time: set the number on the pad, done. It also goes in the
-USB product string (`Mythic Keys P3`), so the computer tools and the app can show it.
+(1 to 5). It is what decides the pad's keys: one binary for every pad, and the pad sends its
+seat's keys from the key map (player 3: J K L, N, numpad 3; knob press Enter). No key config per
+pad, no register at flash time: set the number on the pad, done. It also goes in the USB product
+string (`Mythic Keys P3`), so the computer tools and the app can show it.
+
+The other numbers are for other uses of the same pad (see "Modes 0 and 6"):
+
+| Number | Keys |
+|---|---|
+| 1 to 5 | The Mythic Tools key map, one seat each |
+| 0 | Like the vendor: the keys `ch57x-keyboard-tool` uploaded, per layer. A freshly flashed pad is here, sends nothing and blinks orange until the tool has sent keys |
+| 6 | Like upstream: the keys set with `isp55e0` |
+| 7 | Nothing (spare) |
 
 Why not a register at flash time: it needs a computer and a list kept in sync with the pads, and
 reassigning a pad at the table means reflashing. The chip ID gives uniqueness for free; the seat
@@ -71,21 +79,21 @@ started:
    number**, lit without blinking: steady means "this is the saved setting". Then the LEDs go back
    to their game behaviour.
 
-A special mode (player number, layer) plays the chaser, then goes straight into its own display:
-no 10 s of the player number. That is how you see a pad did not start normally. The bootloader
+A special mode (player number, layer) skips the sequence and goes straight into its own blinking
+display. That is how you see a pad did not start normally. The bootloader
 keeps upstream's all-white.
 
 **Colour per number** (binary + colour, so it reads either way):
 
 | Number | LEDs (1 2 3) | Colour |
 |---|---|---|
-| 0 (not set) | ○ ○ ○ | all three blink orange |
+| 0 (vendor mode) | ○ ○ ○ | all three dim orange: blinking while no key is uploaded for the layer, steady after |
 | 1 | ● ○ ○ | red |
 | 2 | ○ ● ○ | green |
 | 3 | ● ● ○ | blue |
 | 4 | ○ ○ ● | yellow |
 | 5 | ● ○ ● | purple |
-| 6 | ○ ● ● | cyan (spare) |
+| 6 | ○ ● ● | cyan (isp55e0 keys) |
 | 7 | ● ● ● | white (spare) |
 
 To align with the player colours of the app's game screen if it has fixed ones.
@@ -97,7 +105,8 @@ To align with the player colours of the app's game screen if it has fixed ones.
 - The lit LEDs **blink** while the value is not saved, the opposite of the steady 10 s at start-up:
   blinking = being edited, steady = saved. (Number 0, all off, shows as one dim blink of all
   three so the mode stays visible.)
-- Each key toggles its LED. Values 0 to 7: 1 to 5 are the players, 6 and 7 spare.
+- Each key toggles its LED. Values 0 to 7: 1 to 5 are the players, 0 vendor mode, 6 isp55e0
+  keys, 7 spare.
 - Knob press saves to data flash, the LEDs blink green twice, the pad restarts (the USB
   descriptors are only read at enumeration, so the phone sees the new product string).
 - Turning the knob also steps the value up and down, as a second way in.
@@ -108,14 +117,16 @@ glance.
 
 ### Layer mode
 
-- Turn the knob to pick the layer, the LEDs show it: layer 1 = LED 1, layer 2 = LED 2,
-  layer 3 = LED 3 (or a colour per layer).
-- Knob press saves and restarts, as above.
+Built. Hold the knob pressed while plugging in:
+
+- Key 1, 2 or 3 picks layer 1, 2 or 3; turning the knob steps through them. The layer's LED
+  blinks white (layer 1 = LED 1, …) while not saved.
+- Release the knob, then press it: saved, two green blinks, the pad restarts.
 - Only at start-up: no layer switch can happen by mistake during a game (see SM-2303 on the vendor
   firmware, where we don't know how layers switch).
-- What a layer does is open: another key set (another game or app), a "commander damage" knob,
-  or LED behaviour only. To decide with the app side; the keys must stay among those that do not
-  move between QWERTY and AZERTY.
+- Today a layer only changes what mode 0 sends: the keys `ch57x-keyboard-tool` uploaded for that
+  layer (its `layers:` list, first 3 entries). Modes 1-5 and 6 ignore it. What a layer could do in
+  the game (another key set, a "commander damage" knob) is still open, with the same AZERTY rule.
 
 ## LED modes wanted
 
@@ -141,29 +152,50 @@ mouse (IN `0x82`, 4 bytes). `ch57x-keyboard-tool` looks for an interrupt endpoin
 its 64-byte messages there; on macOS it needs no sudo because that interface is not the keyboard.
 Upstream's firmware has one interface, a keyboard whose OUT endpoint `0x02` carries the Num Lock /
 Caps Lock LEDs: the tool would find it, but macOS holds the keyboard, so the upload would need
-sudo. To be programmable like the vendor's pad without sudo, copy the vendor's layout: a separate
-config interface with OUT `0x02`, and the keyboard's LED endpoint elsewhere.
+sudo. This branch copies the vendor's config interface instead (see "Modes 0 and 6"). Its HID
+report descriptor, read from the pad: vendor usage page `0xFF00`, report ID 3, 64-byte input and
+output reports; macOS lets any program open it, unlike the keyboard, mouse and media interfaces
+(access denied without root).
 
-## Modes 0 and 6 (decided 2026-12-05, not built)
+## Modes 0 and 6 (built 2026-12-05, not flashed)
 
 - **0: like the vendor.** The pad keeps the vendor's USB ID and copies its USB layout, config
   interface included, so `ch57x-keyboard-tool` programs it as a `ch57x-2`, without sudo on macOS.
   The pad decodes the tool's messages (`03 fe` start, `03 <key> <layer|kind> …`, `03 aa aa` end)
   and keeps the keys in Data-Flash: one key with its modifiers, or a media key, per control,
-  3 layers (the tool's 5-key sequences do not fit in 128 bytes). Until the tool has sent keys,
-  the pad sends nothing and blinks orange.
-- **6: like upstream.** Keys from Data-Flash bytes 0-5, set with `isp55e0` in bootloader mode.
-  Bytes 0-5 are cleared at the first save of the player number, so the vendor's leftovers never
-  become keys: set number 6 first, then run `isp55e0`.
+  3 layers. Limits: a sequence of keys keeps its first key (5 keys per control do not fit in 128
+  bytes), a mouse action makes the key send nothing, layers beyond 3 and the LED command are
+  ignored (the LEDs flash on each message received, as a sign of life). The keys work as soon as
+  they arrive, no restart. Until the tool has sent keys, the pad sends nothing and blinks orange.
+  The tool can write to the pad in any mode; only mode 0 uses what it wrote.
+- **6: like upstream.** Keys from Data-Flash bytes 0-5, set with `isp55e0` in bootloader mode
+  (key 1 held while plugging in): ASCII characters or the `KBD_KEY_…` codes of
+  `include/usb_conkbd.h`, 0 = nothing, in the order key 1, key 2, key 3, knob press, knob
+  clockwise, knob counter-clockwise.
 
-## Data flash layout (proposed)
+**Vendor leftovers.** A pad that ran the vendor firmware keeps its Data-Flash when flashed. At its
+first start on our firmware (no `0x4D` marker), the pad clears bytes 0-69 (player 0, layer 1, no
+keys, no bindings) and writes the marker; later starts leave everything alone. So the vendor's
+bytes never become keys, in any mode. The only order to respect: start the pad once on our
+firmware before running `isp55e0` (flashing then unplugging does it).
+
+**USB layout.** Interface 0 is the keyboard (keys and media keys, IN `0x81`), interface 1 the
+vendor's config interface copied byte for byte (vendor usage page `0xFF00`, report ID 3, OUT `0x02`,
+64 bytes). The keyboard has no OUT endpoint any more: its LEDs (Caps Lock…) come over the control
+endpoint, which the pad refuses, as upstream did for every class request. While a message is being
+saved, the config endpoint answers NAK, so the tool waits instead of overwriting it.
+
+## Data flash layout
 
 | Byte | Content |
 |---|---|
-| 0-5 | Upstream: key 1, 2, 3, knob press, knob cw, knob ccw (not read any more) |
-| 6 | Player number (0 = not set) |
-| 7 | Layer (1-3) |
-| 8 | Format marker `0x4D` ('M'): without it the player number reads as 0 |
+| 0-5 | Mode 6 keys (upstream's layout, `isp55e0`): key 1, 2, 3, knob press, knob cw, knob ccw |
+| 6 | Player number, 0-7 |
+| 7 | Layer, 1-3 |
+| 8 | Format marker `0x4D` ('M'): without it the pad clears 0-69 at start-up |
+| 9-15 | Free |
+| 16-69 | Mode 0 keys: 3 layers × 6 controls × 3 bytes (type 0 none / 1 key / 2 media, then modifiers + HID key code, or the media code low + high) |
+| 70-127 | Free (not cleared) |
 
 ## Build and flash (macOS)
 
@@ -211,26 +243,51 @@ NeoPixel, system). Found, and fixed in this branch unless said:
   `CLK_config()`, at the default 6 MHz, while the NeoPixel timing is written for 16 MHz: the
   colour was not reliable. Fixed: clock first.
 - **Keys from Data-Flash as left by the vendor.** On a pad flashed over the vendor firmware, bytes
-  0-5 hold whatever the vendor left: random keys. Our firmware no longer reads them.
+  0-5 hold whatever the vendor left: random keys. Fixed: cleared at the first start (see "Vendor
+  leftovers").
+- **A media key above 0xFF never released.** `CON_press` / `CON_release` tested
+  `CON_report[i] == key & 0xFF`, which C reads as `(CON_report[i] == key) & 0xFF`: for a key
+  above 0xFF (calculator `0x192`) the release never matched and the key stayed pressed. Fixed with
+  parentheses; mode 0 can send such keys.
 - Not changed: the keyboard interface says "boot keyboard" while its reports carry a report ID
-  (fine for phones and computers in report mode, wrong for a BIOS); the same VID/PID as the vendor
-  firmware (`1189:8890`), so `ch57x-keyboard-tool` still lists the pad as a `ch57x-2` and its
-  uploads do nothing; the knob decoding (B on the falling edge of A) counts one step per detent
-  on upstream's encoder, to check on ours.
+  (fine for phones and computers in report mode, wrong for a BIOS); the pad refuses HID class
+  requests (SET_IDLE, and now the keyboard LEDs' SET_REPORT), as upstream did, to check on Windows;
+  the knob decoding (B on the falling edge of A) counts one step per detent on upstream's encoder,
+  to check on ours. The VID/PID stays the vendor's (`1189:8890`) on purpose: it is how
+  `ch57x-keyboard-tool` finds the pad for mode 0.
 
 ## Status of this branch
 
 Built, not flashed: nothing is tried on a pad yet. Done: serial from the chip ID, product string
-with the player number, player number mode (3 keys at start-up), keys per seat, start-up chaser
-and 10 s of the player number, key press flash in the player's colour. Not done: layer mode, LED
-modes driven by the game. To check on a pad: the chip ID read (`0x3FFC`), the knob direction,
-the LED order (LED 1 under key 1?), the timings (a loop is about 5 ms).
+with the player number, player number mode (3 keys at start-up), keys per seat (numpad on key 3),
+start-up chaser and 10 s of the player number, key press flash in the player's colour, mode 0
+(vendor protocol on a copied config interface), mode 6 (isp55e0 keys), layer mode (knob at
+start-up), clearing of the vendor's leftovers. Not done: LED modes driven by the game. To check on
+a pad: the chip ID read (`0x3FFC`), the knob direction, the LED order (LED 1 under key 1?), the
+timings (a loop is about 5 ms), an upload from `ch57x-keyboard-tool` without sudo on macOS, the
+Data-Flash write time during an upload.
+
+## Tests (on the computer)
+
+```bash
+tests/run.sh
+```
+
+Builds `include/mk_store.c` (Data-Flash format, modes, layers, the vendor protocol decoder: no
+hardware access) with stand-ins for the flash and the key senders, and runs `tests/test_store.c`.
+The messages it feeds are the ones `ch57x-keyboard-tool` really sends, printed by the tool's own
+`bind_key` / `set_led` into `tests/k8890-messages.txt`; the expected key codes come from the USB HID
+tables, not from those messages. Each check was seen red against a precise defect (wrong item,
+swapped bytes, wrong knob id, 4 layers, format at every start, wrong mode 6 byte, wrong numpad
+code, mouse leaving the old key, overlapping slots, unknown ids not filtered). Not covered: the USB
+code and the main loop, which need a pad.
 
 ## First steps
 
 1. On a spare pad: open it, compare the board with the pin table, flash upstream's `.bin` as is,
    check keys, knob and LEDs on the app's test page (Settings > Game > USB keyboard).
-2. Serial from the chip ID.
-3. Player number mode and the key map per seat.
-4. Layer mode.
+2. Flash this branch: serial from the chip ID, the orange blink of mode 0.
+3. Player number mode and the key map per seat; mode 6 with `isp55e0`.
+4. Mode 0: upload `samples/mythic-keys.yaml`'s player entry with `ch57x-keyboard-tool`, no sudo;
+   then layer mode.
 5. LED modes on the pad (key, memo), then the output report for the game-driven ones.
