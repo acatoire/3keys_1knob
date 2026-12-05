@@ -15,7 +15,20 @@ Pins from upstream (to check on our board before flashing, a variant exists):
 | Key 1, 2, 3 | P1.1, P1.7, P1.6 |
 | Knob A, B, press | P3.0, P3.1, P3.3 |
 | 3 RGB LEDs (WS2812), one per key | P3.4 |
-| Bootloader on the vendor firmware | P1.5 to GND while plugging in |
+| Bootloader on the vendor firmware | P1.5 (chip pin 3) to GND (chip pin 14) while plugging in |
+
+Our board (photo 2026-12-05): the chip is a **CH552G**, SOP-16.
+
+![The CH552G on our pad](docs/board-ch552g.png)
+
+The marking looks upside down on this photo: if so, pin 1 is top right, pin 3 (P1.5) is the third
+from the right on the top row, pin 14 (GND) the third from the right on the bottom row. Find the
+pin-1 dot before wiring. Use a thin wire, not a screwdriver (pins 2 and 4 are next to pin 3); the
+USB connector's metal shield is also ground. CH552G pins, counted from the pin-1
+dot: 1 P3.2, 2 P1.4, **3 P1.5**, 4 P1.6, 5 P1.7, 6 RST, 7 P3.1, 8 P3.0, 9 P1.1, 10 P3.3, 11 P3.4,
+12 P3.6 (D+), 13 P3.7 (D−), **14 GND**, 15 VCC, 16 V33. Upstream's pins all match this package
+(keys on 9, 5, 4; knob on 8, 7, 10; LEDs on 11). To check against the datasheet before the first
+wire.
 
 ## Identity: two separate things
 
@@ -53,8 +66,9 @@ Every start plays a sequence, so anyone at the table sees which pad is whose, an
 started:
 
 1. **Chaser** (about 1 s): the LEDs light one after the other. The pad is alive.
-2. **Player number, 10 s:** the 3 LEDs show the number in binary, **in the colour of that
-   number**. Then the LEDs go back to their game behaviour.
+2. **Player number, 10 s, steady:** the 3 LEDs show the number in binary, **in the colour of that
+   number**, lit without blinking: steady means "this is the saved setting". Then the LEDs go back
+   to their game behaviour.
 
 A special mode (player number, layer) plays the chaser, then goes straight into its own display:
 no 10 s of the player number. That is how you see a pad did not start normally. The bootloader
@@ -79,6 +93,9 @@ To align with the player colours of the app's game screen if it has fixed ones.
 
 - The 3 LEDs are the 3 bits of the number: LED 1 = 1, LED 2 = 2, LED 3 = 4 (lit = 1), in the
   colour of the current number (table above), so the colour changes as the bits change.
+- The lit LEDs **blink** while the value is not saved, the opposite of the steady 10 s at start-up:
+  blinking = being edited, steady = saved. (Number 0, all off, shows as one dim blink of all
+  three so the mode stays visible.)
 - Each key toggles its LED. Values 0 to 7: 1 to 5 are the players, 6 and 7 spare.
 - Knob press saves to data flash, the LEDs blink green twice, the pad restarts (the USB
   descriptors are only read at enumeration, so the phone sees the new product string).
