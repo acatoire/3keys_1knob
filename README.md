@@ -1,15 +1,37 @@
-# 3keys_1knob
-Custom firmware for a 3-key + rotary encoder macropad (https://hackaday.io/project/189914)
+# Mythic Keys
 
-### compile:
-`$ make bin`
+[![CI](https://github.com/acatoire/3keys_1knob/actions/workflows/ci.yml/badge.svg)](https://github.com/acatoire/3keys_1knob/actions/workflows/ci.yml)
+![Chip](https://img.shields.io/badge/chip-WCH%20CH552G-blue)
+![Toolchain](https://img.shields.io/badge/toolchain-SDCC-orange)
+![USB](https://img.shields.io/badge/USB-HID%20keyboard-informational)
+![No driver](https://img.shields.io/badge/driver-none%20needed-success)
+[![License](https://img.shields.io/badge/license-CC%20BY--SA%203.0-lightgrey)](http://creativecommons.org/licenses/by-sa/3.0/)
+[![Fork of](https://img.shields.io/badge/fork%20of-biemster%2F3keys__1knob-black?logo=github)](https://github.com/biemster/3keys_1knob)
 
-### compile & flash to pad:
-- if on original firmware: connect P1.5 to GND and connect USB
-- if on this firmware: press key1 while connecting USB
-- `$ make flash`
+Open firmware for the cheap **3 keys + 1 knob** USB macro pads (CH552G). One pad per player at
+the table, for the [Mythic Tools](https://mythic.tools) life counter, and still a normal macro
+pad for everything else.
 
-### configure keys:
-1. `$ isp55e0 --data-dump flashdata.bin`
-2. edit first 6 bytes of this binary (3 keys, plus 3 for the knob), and write it back:
-3. `$ isp55e0 --data-flash flashdata.bin`
+- **One firmware for every pad.** The player number is chosen on the pad itself, no computer.
+- **Each pad is unique over USB.** Serial number from the chip ID; the name shows the player
+  (`Mythic Keys P3`).
+- **Same keys on QWERTY and AZERTY.**
+- **Still programmable like the original pad**, with
+  [`ch57x-keyboard-tool`](https://github.com/kriomant/ch57x-keyboard-tool), no sudo.
+
+| Player number | What the pad sends |
+|---|---|
+| 1 to 5 | The Mythic Tools key map for that seat |
+| 0 | The keys uploaded with `ch57x-keyboard-tool`, 3 layers |
+| 6 | The keys set with `isp55e0` (upstream's way) |
+| 7 | Event screens: next / previous screen, reload |
+
+## Docs
+
+- [Quick guide](docs/quick-guide.md): set up and use a pad in five minutes.
+- [Flashing and development](docs/development.md): the first flash, building, testing.
+- [Credits and hardware](docs/credits.md): the projects this is built on, and the parts to buy.
+- [Future of the project](docs/roadmap.md): smaller pads, the single button, Bluetooth buttons.
+- [Design notes](MYTHIC-KEYS.md): why it works this way, the USB layout, the audit of upstream.
+
+> **Status:** built and unit tested, not yet flashed on a pad.

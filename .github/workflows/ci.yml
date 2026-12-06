@@ -1,0 +1,70 @@
+# Unit tests and firmware build, with a report on the pull request.
+#
+# - tests/run.sh: include/mk_store.c (modes, Data-Flash, vendor protocol) built for
+#   the computer and checked against the messages ch57x-keyboard-tool really sends.
+# - make bin: the firmware, with SDCC, for the CH552. The .bin is kept as an artifact.
+# - tools/ci_report.py: one report comment on the pull request, edited at each run,
+#   and the same report in the run's summary.
+#
+# Every step runs even when an earlier one failed, so one push shows everything to fix.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write     # the report comment
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SDCC
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq sdcc
+
+      - name: Unit tests
+        id: tests
+        run: |
+          mkdir -p build/ci
+          set +e
+          tests/run.sh > build/ci/tests.log 2>&1
+          echo $? > build/ci/tests.exit
+          cat build/ci/tests.log
+
+      - name: Firmware build
+        id: build
+        run: |
+          set +e
+          sdcc --version | head -1
+          make bin > build/ci/build.log 2>&1
+          echo $? > build/ci/build.exit
+          grep -v "warning 356" build/ci/build.log
+
+      - name: Keep the firmware
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3keys_1knob-${{ github.event.pull_request.head.sha || github.sha }}
+          path: 3keys_1knob.bin
+          if-no-files-found: ignore
+
+      - name: Report
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # A pull request from a fork gets a read-only token: the report stays in the summary.
+        run: python3 tools/ci_report.py --post
