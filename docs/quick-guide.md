@@ -98,4 +98,4 @@ keys (key 1, 2, 3, knob press, knob right, knob left). See
 | Orange blinking at start | Number 0 and nothing uploaded on this layer | Upload keys, or choose another number |
 | The pad sends nothing | Number 0 without keys, or a layer without keys | Same as above, or check the layer |
 | Number appears as an arrow key on a computer | Num Lock is off | Turn Num Lock on |
-| All 3 LEDs white and steady, keys dead | Key 1 was held while plugging in: bootloader | Unplug and plug it in again |
+| All 3 LEDs white and steady, keys dead | Bootloader: key 1 held while plugging in, or Caps Lock pressed 3 times quickly | Unplug and plug it in again |

@@ -6,7 +6,8 @@ open it and read what is inside.
 ## Next: on the pad we have
 
 - **First flash and checks on a spare pad**: knob direction, LED order, chip ID, the upload from
-  `ch57x-keyboard-tool` without sudo, Windows. See [development.md](development.md).
+  `ch57x-keyboard-tool` without sudo, Windows. The [hardware check](hardware-check.md) finds the
+  wiring on its own; see [development.md](development.md).
 - **LEDs driven by the game**: the app tells each pad what to show (whose turn it is, a player out),
   through a HID output report.
 

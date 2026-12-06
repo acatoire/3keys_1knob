@@ -33,6 +33,24 @@ the first test finds out which one it is on the board.
 | F4 | Bootloader with another key | Hold keys 1 + 2, plug in | Bootloader too (any combination with key 1, except all three keys or the knob) | |
 | F5 | Reflash keeps the settings | Number 3 saved; F3, `make flash` again | Starts as number 3 (blue). If not, write it in the results: the docs say it is kept | |
 | F6 | Leaving the bootloader | In bootloader, unplug and plug in | Normal start | |
+| F7 | Bootloader from Caps Lock | Mythic Keys running, press Caps Lock 3 times within 1.5 s on the computer's own keyboard. On macOS, Windows and Linux | LEDs white, the computer sees `4348:55e0`. Twice slowly (more than 1.5 s): nothing | yes |
+| F8 | Caps Lock used normally | Type with Caps Lock on and off, press it twice | The pad keeps working, no bootloader | yes |
+
+## 1b. Hardware check firmware
+
+See [docs/hardware-check.md](../docs/hardware-check.md). Open a text editor before plugging in.
+
+| ID | Test | Steps | Expected | Unit |
+|---|---|---|---|---|
+| H1 | Flash and name | `make flash-check`, plug in | The computer sees a keyboard named `Mythic Keys Check`; LEDs breathe white | |
+| H2 | Layout lines | Press any key | Two lines: on a US layout the first reads right, on AZERTY the second does | yes |
+| H3 | Questions | Answer each question on the pad | Each answer shows its pin; a missing key, after 10 s, shows `none` | |
+| H4 | Knob | Turn as asked, both ways | `A falls 2 times in 2 detents`, counter-clockwise `decodes right` on our pad | yes |
+| H5 | LEDs | Answer the LED questions | `LEDs: 3 on P3.4`, each under its key, colour order answered | |
+| H6 | Report and prompt | End of the questions | The report and the prompt for Claude Code, no stray bracket or quote added by the editor | yes |
+| H7 | Report again | Short press on a key | The report is typed again | |
+| H8 | Bootloader, no wire | Hold a key 3 s; on another try, Caps Lock 3 times | LEDs white, `4348:55e0`; `make flash` then installs Mythic Keys | |
+| H9 | Profile matches | Paste the prompt into Claude Code | It compares with `src/config.h` and records the result | |
 
 ## 2. USB identity
 
@@ -162,4 +180,5 @@ Copy this table for each pad and release.
 | … | | |
 
 A failure gets an issue with the test ID, what was seen, and the release. When it is a logic error
-(the **Unit** column says yes), add the missing case to `tests/test_store.c` first and watch it fail.
+(the **Unit** column says yes), add the missing case to the matching test in `tests/` first
+(`test_store.c`, `test_caps.c` or `test_check.c`) and watch it fail.

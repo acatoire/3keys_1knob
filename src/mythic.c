@@ -56,6 +56,9 @@ uint8_t MK_blue(uint8_t n)  { return MK_COLOURS[n & 7][2]; }
 // -----------------------------------------------------------------------------------
 __code char MK_PRODUCT[] = "Mythic Keys";
 __code char MK_SCREEN[] = " Screen";
+#ifdef MK_CHECK
+__code char MK_CHECK_NAME[] = " Check";
+#endif
 __code char MK_HEX[] = "0123456789ABCDEF";
 
 // Built once by MK_stringsInit, before USB starts. The USB interrupt only copies them:
@@ -75,6 +78,9 @@ uint8_t MK_stringDescr(uint8_t index, __xdata uint8_t* buf) {
   uint8_t i, b;
   if(index == 2) {                            // product: "Mythic Keys P3"
     for(i = 0; MK_PRODUCT[i]; i++) len = put(buf, len, MK_PRODUCT[i]);
+    #ifdef MK_CHECK                           // the hardware check firmware
+    for(i = 0; MK_CHECK_NAME[i]; i++) len = put(buf, len, MK_CHECK_NAME[i]);
+    #else
     b = MK_player();
     if(b >= 1 && b <= MK_SEATS) {
       len = put(buf, len, ' ');
@@ -84,6 +90,7 @@ uint8_t MK_stringDescr(uint8_t index, __xdata uint8_t* buf) {
     else if(b == MK_PLAYER_SCREEN) {          // "Mythic Keys Screen"
       for(i = 0; MK_SCREEN[i]; i++) len = put(buf, len, MK_SCREEN[i]);
     }
+    #endif
   }
   else {                                      // serial: "MK-" + chip ID, 8 hex digits
     len = put(buf, len, 'M');

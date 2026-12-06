@@ -17,6 +17,9 @@ volatile __bit HID_EP1_hostAway = 0;                        // the host stopped 
 volatile __bit HID_EP2_readyFlag = 0;                       // a config message waits
 volatile uint8_t HID_EP2_len;                               // its length
 extern uint8_t UsbConfig;                                   // set by SET_CONFIGURATION
+extern uint16_t SetupLen;
+volatile uint8_t HID_hostLeds = 0;                          // keyboard LEDs from the host
+static __bit HID_ledReportPending = 0;                      // a SET_REPORT data stage comes
 
 // ===================================================================================
 // Front End Functions
@@ -78,6 +81,7 @@ void HID_reset(void) {
   HID_EP1_writeBusyFlag = 0;
   HID_EP1_hostAway = 0;
   HID_EP2_readyFlag = 0;
+  HID_ledReportPending = 0;
 }
 
 // Endpoint 1 IN handler (HID report transfer to host)
@@ -88,13 +92,35 @@ void HID_EP1_IN(void) {
   HID_EP1_hostAway = 0;                                     // the host reads again
 }
 
-// HID class requests on the control endpoint. SET_IDLE and SET_PROTOCOL have no data
-// stage: accepted and ignored (upstream refused them). The rest is refused; the keyboard
-// declares no output report, so the host has no SET_REPORT to send.
-uint8_t HID_control(void) {
-  if((USB_setupBuf->bRequestType & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS
-     && (SetupReq == HID_SET_IDLE || SetupReq == HID_SET_PROTOCOL)) return 0;
+// HID class requests on the control endpoint (USB_CTRL_NS_handler). Returns the length
+// to send back, 0xFF to stall. Only the keyboard interface (0) answers: the host sends
+// its keyboard LEDs (Caps Lock, Num Lock) with SET_REPORT, the way into the bootloader
+// (Caps Lock 3 times, src/caps.c), and SET_IDLE / SET_PROTOCOL at start-up, which have
+// no data stage. Upstream stalled them all; the config interface (1) still does.
+uint8_t HID_classRequest(void) {
+  HID_ledReportPending = 0;
+  if((USB_setupBuf->bRequestType & USB_REQ_TYP_MASK) != USB_REQ_TYP_CLASS) return 0xFF;
+  if(USB_setupBuf->wIndexL != 0) return 0xFF;
+  switch(SetupReq) {
+    case HID_SET_REPORT:
+      if(SetupLen == 0 || SetupLen > 8) return 0xFF;
+      HID_ledReportPending = 1;             // the report itself comes as an OUT on EP0
+      return 0;
+    case HID_SET_IDLE:
+    case HID_SET_PROTOCOL:
+      return 0;
+  }
   return 0xFF;
+}
+
+// Data stage on the control endpoint (USB_EP0_OUT_handler): returns 1 when it was the
+// LED report. It is [report ID 1, LEDs], or [LEDs] from a host that drops the ID.
+uint8_t HID_EP0_OUT(void) {
+  uint8_t len = USB_RX_LEN;
+  if(!HID_ledReportPending) return 0;
+  HID_ledReportPending = 0;
+  if(U_TOG_OK && len) HID_hostLeds = EP0_buffer[len - 1];
+  return 1;
 }
 
 // Endpoint 2 OUT handler: a message on the vendor config interface (Mythic Keys).

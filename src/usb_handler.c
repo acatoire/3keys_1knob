@@ -338,6 +338,9 @@ void USB_EP0_IN(void) {
 
 void USB_EP0_OUT(void) {
   UEP0_T_LEN = 0;
+  #ifdef USB_EP0_OUT_handler
+  if(USB_EP0_OUT_handler()) return;               // data stage of a control write: the
+  #endif                                          // status stage (IN, 0 bytes) stays ACK
   UEP0_CTRL |= UEP_R_RES_ACK | UEP_T_RES_NAK;     // respond Nak
 }
 

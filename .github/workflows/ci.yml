@@ -1,9 +1,11 @@
 # Unit tests and firmware build, with a report on the pull request.
 #
-# - tests/run.sh: src/mk_store.c (modes, Data-Flash, vendor protocol) built for
-#   the computer and checked against the messages ch57x-keyboard-tool really sends.
-# - make all: the firmware, with SDCC, for the CH552. The .bin and .hex are kept as an
-#   artifact; a tag v* publishes them as a release (release.yml).
+# - tests/run.sh: the firmware's pure code built for the computer: src/mk_store.c (modes,
+#   Data-Flash, vendor protocol) against the messages ch57x-keyboard-tool really sends,
+#   src/caps.c (Caps Lock 3 times) and the hardware check's logic (src/check/).
+# - make all: both firmwares, with SDCC, for the CH552: Mythic Keys and the hardware check
+#   (docs/hardware-check.md). They are kept as an artifact; a tag v* publishes them as a
+#   release (release.yml).
 # - tools/ci_report.py: one report comment on the pull request, edited at each run,
 #   and the same report in the run's summary.
 #
@@ -51,7 +53,7 @@ jobs:
           sdcc --version | head -1
           make all > build/ci/build.log 2>&1
           echo $? > build/ci/build.exit
-          grep -v "warning 356" build/ci/build.log
+          grep -v "warning 35[67]" build/ci/build.log
 
       - name: Keep the firmware
         if: always()
@@ -61,6 +63,7 @@ jobs:
           path: |
             build/3keys_1knob.bin
             build/3keys_1knob.hex
+            build/check.bin
           if-no-files-found: ignore
 
       - name: Report

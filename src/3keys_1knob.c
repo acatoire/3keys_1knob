@@ -10,6 +10,7 @@
 // - keys 1 + 2 + 3 held: player number mode (0..7 on the 3 LEDs, knob press saves)
 // - knob held:           layer mode (layer 1..3 for mode 0, knob press saves)
 // - key 1 held:          bootloader, LEDs white (flash a new firmware over USB)
+// - any time, Caps Lock pressed 3 times on the computer: bootloader too (no button needed)
 // - nothing:             normal. The LEDs play a chaser, then show the player number for
 //                        10 s, steady, in its colour. Keys work during the sequence.
 //
@@ -30,6 +31,8 @@
 #include <usb_conkbd.h>
 #include <usb_handler.h>
 #include <mythic.h>
+#include <boot.h>
+#include <caps.h>
 
 void USB_interrupt(void);
 void USB_ISR(void) __interrupt(INT_NO_USB) {
@@ -90,6 +93,13 @@ int8_t ENC_read(void) {
   if(encLastA && !a) step = PIN_read(PIN_ENC_B) ? 1 : -1;
   encLastA = a;
   return step;
+}
+
+// All three LEDs white: the bootloader is next
+void LED_white(void) {
+  uint8_t i;
+  for(i = 0; i < 3; i++) LED_set(i, 60, 60, 60);
+  LED_show();
 }
 
 // Saved: two green blinks, then restart (the host reads the USB strings again)
@@ -189,10 +199,12 @@ void main(void) {
   __bit programmed;
   __idata uint8_t flash[3];                 // key press flash, per LED
   uint16_t tick = 0;
+  uint16_t clock = 0;                       // milliseconds, wraps (Caps Lock taps)
   __bit swLast;
   int8_t step;
 
   CLK_config();                             // 16 MHz first: the LED timing needs it
+  BOOT_checkRequest();                      // Caps Lock x 3 before the restart: bootloader
   DLY_ms(5);
   NEO_init();
   LED_off(); LED_show();
@@ -202,8 +214,7 @@ void main(void) {
   if(keys == 7) playerMode();               // never returns (restarts)
   if(!PIN_read(PIN_ENC_SW)) layerMode();    // never returns (restarts)
   if(keys & 1) {                            // key 1: bootloader
-    for(i = 0; i < 3; i++) LED_set(i, 60, 60, 60);
-    LED_show();
+    LED_white();
     BOOT_now();
   }
 
@@ -265,7 +276,14 @@ void main(void) {
     }
     LED_show();
 
+    // Caps Lock pressed 3 times on the computer: restart into the bootloader
+    if(CAPS_tapped(KBD_getState(), clock)) {
+      LED_white();
+      BOOT_restartInto();
+    }
+
     if(tick < CHASER_TICKS + SHOW_TICKS) tick++;
+    clock += 5;
     DLY_ms(5);
     WDT_reset();
   }

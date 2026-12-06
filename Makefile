@@ -5,6 +5,7 @@
 # ===================================================================================
 #
 # Sources in src/, everything built in build/: the firmware is build/3keys_1knob.bin.
+# The hardware check firmware (src/check/, docs/hardware-check.md) is build/check.bin.
 # It is not committed: CI keeps it with each run, and a tag v* publishes it as a
 # GitHub release (.github/workflows/release.yml).
 
@@ -14,6 +15,10 @@ SRC        = src
 BUILD      = build
 OBJ        = $(BUILD)/obj
 MAIN       = $(SRC)/$(TARGET).c
+CHECK      = check
+CHECK_SRC  = $(SRC)/check
+CHECK_OBJ  = $(BUILD)/obj-check
+VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 # Microcontroller Settings
 FREQ_SYS   = 16000000
@@ -34,12 +39,21 @@ CFLAGS += -I$(SRC) -DFREQ_SYS=$(FREQ_SYS)
 CFILES  = $(MAIN) $(filter-out $(MAIN),$(wildcard $(SRC)/*.c))   # main first: SDCC links it first
 RFILES  = $(patsubst $(SRC)/%.c,$(OBJ)/%.rel,$(CFILES))
 
+# The check firmware: its own main first, then the shared code of src/ (USB, LEDs, boot)
+CHECK_MAIN   = $(CHECK_SRC)/$(CHECK).c
+CHECK_CFILES = $(CHECK_MAIN) $(filter-out $(CHECK_MAIN),$(wildcard $(CHECK_SRC)/*.c)) \
+               $(filter-out $(MAIN),$(wildcard $(SRC)/*.c))
+CHECK_RFILES = $(addprefix $(CHECK_OBJ)/,$(notdir $(CHECK_CFILES:.c=.rel)))
+CHECK_CFLAGS = $(CFLAGS) -I$(CHECK_SRC) -DMK_CHECK -DCHK_VERSION=\"$(VERSION)\"
+
 # Symbolic Targets
 help:
 	@echo "Use the following commands:"
 	@echo "make bin     build $(BUILD)/$(TARGET).bin"
 	@echo "make hex     build $(BUILD)/$(TARGET).hex"
 	@echo "make all     build both"
+	@echo "make check   build $(BUILD)/$(CHECK).bin, the hardware check firmware"
+	@echo "make flash-check   build and upload it"
 	@echo "make flash   build and upload $(BUILD)/$(TARGET).bin to the pad (bootloader mode)"
 	@echo "make test    run the unit tests on this computer"
 	@echo "make clean   remove the build files"
@@ -61,11 +75,37 @@ $(BUILD)/$(TARGET).bin: $(OBJ)/$(TARGET).ihx
 	@echo "Building $@ ..."
 	@$(OBJCOPY) -I ihex -O binary $< $@
 
+# The check firmware
+$(CHECK_OBJ)/%.rel : $(CHECK_SRC)/%.c $(wildcard $(CHECK_SRC)/*.h) $(wildcard $(SRC)/*.h)
+	@mkdir -p $(CHECK_OBJ)
+	@echo "Compiling $< (check) ..."
+	@$(CC) -c $(CHECK_CFLAGS) $< -o $@
+
+$(CHECK_OBJ)/%.rel : $(SRC)/%.c $(wildcard $(SRC)/*.h)
+	@mkdir -p $(CHECK_OBJ)
+	@echo "Compiling $< (check) ..."
+	@$(CC) -c $(CHECK_CFLAGS) $< -o $@
+
+$(CHECK_OBJ)/$(CHECK).ihx: $(CHECK_RFILES)
+	@echo "Building $(CHECK).ihx ..."
+	@$(CC) $(CHECK_RFILES) $(CHECK_CFLAGS) -o $@
+
+$(BUILD)/$(CHECK).bin: $(CHECK_OBJ)/$(CHECK).ihx
+	@echo "Building $@ ..."
+	@$(OBJCOPY) -I ihex -O binary $< $@
+	@echo "CHECK FLASH: $(shell awk '$$1 == "ROM/EPROM/FLASH" {print $$4}' $(CHECK_OBJ)/$(CHECK).mem 2>/dev/null) bytes"
+
+check: $(BUILD)/$(CHECK).bin
+
+flash-check: check
+	@echo "Uploading the check firmware to CH55x ..."
+	@$(WCHISP) $(BUILD)/$(CHECK).bin
+
 bin: $(BUILD)/$(TARGET).bin size
 
 hex: $(BUILD)/$(TARGET).hex size
 
-all: bin hex
+all: bin hex check
 
 flash: bin
 	@echo "Uploading to CH55x ..."
@@ -85,6 +125,6 @@ size: $(OBJ)/$(TARGET).ihx
 
 clean:
 	@echo "Cleaning all up ..."
-	@rm -rf $(OBJ) $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).hex
+	@rm -rf $(OBJ) $(CHECK_OBJ) $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).hex $(BUILD)/$(CHECK).bin
 
-.PHONY: help bin hex all flash install test size clean
+.PHONY: help bin hex all check flash flash-check install test size clean
