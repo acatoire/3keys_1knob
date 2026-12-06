@@ -13,7 +13,7 @@
 // - nothing:             normal. The LEDs play a chaser, then show the player number for
 //                        10 s, steady, in its colour. Keys work during the sequence.
 //
-// What the keys send depends on the player number (include/mythic.h): 1..5 the Mythic
+// What the keys send depends on the player number (src/mythic.h): 1..5 the Mythic
 // Tools key map, 0 the keys ch57x-keyboard-tool uploaded (vendor protocol, on a second
 // USB interface copied from the vendor firmware), 6 the keys set with isp55e0, 7 the event
 // screens (arrows, Page Up / Page Down, Enter, F5). The USB product string carries the

@@ -12,7 +12,7 @@ firmware download.
 
 Inputs, in build/ci/:
     tests.log, tests.exit         output and exit code of tests/run.sh
-    build.log, build.exit         output and exit code of `make bin`
+    build.log, build.exit         output and exit code of `make all`
 
 Environment (set by GitHub Actions): GITHUB_TOKEN, GITHUB_REPOSITORY,
 GITHUB_SERVER_URL, GITHUB_RUN_ID, GITHUB_SHA, PR_NUMBER, HEAD_SHA,
@@ -33,7 +33,7 @@ from pathlib import Path
 MARKER = "<!-- mythic-keys-ci-report -->"
 CODE_SIZE = 0x3800          # Makefile: CODE_SIZE, the space left by the bootloader
 CI_DIR = Path("build/ci")
-BIN = Path("3keys_1knob.bin")
+BIN = Path("build/3keys_1knob.bin")
 
 
 def read(name: str) -> str:
@@ -108,7 +108,7 @@ def report() -> tuple[bool, str]:
     ]
     lines += [d for d in (t_detail, b_detail) if d]
     if run:
-        lines.append(f"[Run]({run}) · the built `3keys_1knob.bin` is in the run's artifacts. "
+        lines.append(f"[Run]({run}) · the built firmware (`.bin`, `.hex`) is in the run's artifacts. "
                      "Not covered: the USB code and the main loop, which need a pad.")
     return ok, "\n".join(lines) + "\n"
 

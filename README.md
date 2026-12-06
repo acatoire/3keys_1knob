@@ -1,6 +1,7 @@
 # Mythic Keys
 
 [![CI](https://github.com/acatoire/3keys_1knob/actions/workflows/ci.yml/badge.svg)](https://github.com/acatoire/3keys_1knob/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/acatoire/3keys_1knob?include_prereleases)](https://github.com/acatoire/3keys_1knob/releases)
 ![Chip](https://img.shields.io/badge/chip-WCH%20CH552G-blue)
 ![Toolchain](https://img.shields.io/badge/toolchain-SDCC-orange)
 ![USB](https://img.shields.io/badge/USB-HID%20keyboard-informational)
@@ -29,6 +30,9 @@ pad for everything else.
 | 0 | The keys uploaded with `ch57x-keyboard-tool`, 3 layers |
 | 6 | The keys set with `isp55e0` (upstream's way) |
 | 7 | Event screens: next / previous screen, reload |
+
+**Download** the firmware from the [releases](https://github.com/acatoire/3keys_1knob/releases),
+then follow the [first flash](docs/development.md#the-first-flash-leaving-the-original-firmware).
 
 ## Docs
 

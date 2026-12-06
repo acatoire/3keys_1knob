@@ -1,8 +1,9 @@
 # Unit tests and firmware build, with a report on the pull request.
 #
-# - tests/run.sh: include/mk_store.c (modes, Data-Flash, vendor protocol) built for
+# - tests/run.sh: src/mk_store.c (modes, Data-Flash, vendor protocol) built for
 #   the computer and checked against the messages ch57x-keyboard-tool really sends.
-# - make bin: the firmware, with SDCC, for the CH552. The .bin is kept as an artifact.
+# - make all: the firmware, with SDCC, for the CH552. The .bin and .hex are kept as an
+#   artifact; a tag v* publishes them as a release (release.yml).
 # - tools/ci_report.py: one report comment on the pull request, edited at each run,
 #   and the same report in the run's summary.
 #
@@ -48,7 +49,7 @@ jobs:
         run: |
           set +e
           sdcc --version | head -1
-          make bin > build/ci/build.log 2>&1
+          make all > build/ci/build.log 2>&1
           echo $? > build/ci/build.exit
           grep -v "warning 356" build/ci/build.log
 
@@ -57,7 +58,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 3keys_1knob-${{ github.event.pull_request.head.sha || github.sha }}
-          path: 3keys_1knob.bin
+          path: |
+            build/3keys_1knob.bin
+            build/3keys_1knob.hex
           if-no-files-found: ignore
 
       - name: Report

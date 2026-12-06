@@ -56,7 +56,7 @@ void    MK_savePlayer(uint8_t player);
 uint8_t MK_layer(void);                 // 1..3
 void    MK_saveLayer(uint8_t layer);
 
-// Mode 0 bindings (mk_vendor.c)
+// Mode 0 bindings
 uint8_t MK_slot(uint8_t layer, uint8_t control);       // Data-Flash address of a binding
 void    MK_setBinding(uint8_t layer, uint8_t control, uint8_t type, uint8_t a, uint8_t b);
 uint8_t MK_programmed(uint8_t layer);   // 1 when the layer has at least one binding

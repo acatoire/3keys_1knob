@@ -1,0 +1,52 @@
+# A tag v* publishes the firmware as a GitHub release.
+#
+#   git tag v0.1.0 && git push origin v0.1.0        # v0.1.0-rc1: published as a pre-release
+#
+# The release is built here, from the tag, after the unit tests: never from a file on
+# someone's computer. It holds 3keys_1knob.bin (for tools/chprog.py), 3keys_1knob.hex
+# and their SHA-256 sums, with notes generated from the merged pull requests.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write          # create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SDCC
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq sdcc
+
+      - name: Unit tests
+        run: tests/run.sh
+
+      - name: Firmware build
+        run: |
+          make all 2>&1 | grep -v "warning 35[67]"
+          test -s build/3keys_1knob.bin
+
+      - name: Release files
+        run: |
+          mkdir -p release
+          cp build/3keys_1knob.bin release/mythic-keys-${GITHUB_REF_NAME}.bin
+          cp build/3keys_1knob.hex release/mythic-keys-${GITHUB_REF_NAME}.hex
+          (cd release && sha256sum * > SHA256SUMS)
+          cat release/SHA256SUMS
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" release/* --title "Mythic Keys $GITHUB_REF_NAME" \
+            --generate-notes --verify-tag $pre \
+            --notes "Flash it: see [Flashing and development](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/development.md). Built by SDCC $(sdcc --version | grep -o '[0-9]\+\.[0-9]\+\.[0-9]\+' | head -1) from this tag."

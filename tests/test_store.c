@@ -1,4 +1,4 @@
-// Host tests for include/mk_store.c: Data-Flash format, modes 0 / 1-5 / 6 / 7, layers,
+// Host tests for src/mk_store.c: Data-Flash format, modes 0 / 1-5 / 6 / 7, layers,
 // and the vendor protocol decoder fed with the messages ch57x-keyboard-tool really sends
 // (tests/k8890-messages.txt, printed by the tool's own Keyboard8890::bind_key / set_led).
 // Expected key codes come from the USB HID usage tables, not from those messages.

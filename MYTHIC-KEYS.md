@@ -33,7 +33,7 @@ wire.
 ## Identity: two separate things
 
 **Serial number: unique, automatic, never set by hand.** The CH552 has a factory chip ID in ROM
-(`ROM_CHIP_ID_LO` / `_HI` at `0x3FFC` / `0x3FFE`, in `include/ch554.h`). The USB serial string is
+(`ROM_CHIP_ID_LO` / `_HI` at `0x3FFC` / `0x3FFE`, in `src/ch554.h`). The USB serial string is
 built from it at start-up (`MK-1A2B3C4D`), so every pad is told apart without a register, and a
 pad keeps its serial whatever it is set to. Today `SERIAL_STR` is a fixed string in `config.h`.
 
@@ -189,7 +189,7 @@ output reports; macOS lets any program open it, unlike the keyboard, mouse and m
   The tool can write to the pad in any mode; only mode 0 uses what it wrote.
 - **6: like upstream.** Keys from Data-Flash bytes 0-5, set with `isp55e0` in bootloader mode
   (key 1 held while plugging in): ASCII characters or the `KBD_KEY_…` codes of
-  `include/usb_conkbd.h`, 0 = nothing, in the order key 1, key 2, key 3, knob press, knob
+  `src/usb_conkbd.h`, 0 = nothing, in the order key 1, key 2, key 3, knob press, knob
   clockwise, knob counter-clockwise.
 
 **Vendor leftovers.** A pad that ran the vendor firmware keeps its Data-Flash when flashed. At its
@@ -229,13 +229,13 @@ Build (upstream's code builds with SDCC 4.6.0; the `.bin` differs from upstream'
 a few bytes, a newer compiler):
 
 ```bash
-make bin OBJCOPY=/opt/homebrew/opt/binutils/bin/objcopy
+make bin      # writes build/3keys_1knob.bin; finds Homebrew's objcopy by itself
 ```
 
 Flash, with the pad in bootloader mode (P1.5 to GND the first time, then key 1 held):
 
 ```bash
-make flash OBJCOPY=/opt/homebrew/opt/binutils/bin/objcopy WCHISP=".venv/bin/python tools/chprog.py"
+make flash    # uses .venv/bin/python when it exists
 ```
 
 Flashing is not tried yet. Whether macOS needs sudo for the bootloader (`4348:55e0`) is not known.
@@ -243,7 +243,7 @@ The vendor firmware cannot be read back: a flashed pad does not go back.
 
 ## Audit of upstream (2026-12-05)
 
-Read before changing anything: `3keys_1knob.c` and `include/` (USB handler, HID, keyboard,
+Read before changing anything: `src/3keys_1knob.c` and the rest of `src/` (USB handler, HID, keyboard,
 NeoPixel, system). Found, and fixed in this branch unless said:
 
 - **Knob busy wait.** `while(!PIN_read(PIN_ENC_A));` waited for the next detent without feeding
@@ -292,7 +292,7 @@ Data-Flash write time during an upload.
 tests/run.sh
 ```
 
-Builds `include/mk_store.c` (Data-Flash format, modes, layers, the vendor protocol decoder: no
+Builds `src/mk_store.c` (Data-Flash format, modes, layers, the vendor protocol decoder: no
 hardware access) with stand-ins for the flash and the key senders, and runs `tests/test_store.c`.
 The messages it feeds are the ones `ch57x-keyboard-tool` really sends, printed by the tool's own
 `bind_key` / `set_led` into `tests/k8890-messages.txt`; the expected key codes come from the USB HID

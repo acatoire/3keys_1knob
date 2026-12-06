@@ -1,16 +1,19 @@
 # ===================================================================================
-# Project:  MacroPad Mini for CH551, CH552, CH554
-# Author:   Stefan Wagner
-# Year:     2023
-# URL:      https://github.com/wagiminator
-# ===================================================================================         
+# Mythic Keys firmware, CH552. After Stefan Wagner's MacroPad Mini Makefile (2023,
+# https://github.com/wagiminator).
 # Type "make help" in the command line.
 # ===================================================================================
+#
+# Sources in src/, everything built in build/: the firmware is build/3keys_1knob.bin.
+# It is not committed: CI keeps it with each run, and a tag v* publishes it as a
+# GitHub release (.github/workflows/release.yml).
 
 # Input and Output File Names
-SKETCH     = 3keys_1knob.c
 TARGET     = 3keys_1knob
-INCLUDE    = include
+SRC        = src
+BUILD      = build
+OBJ        = $(BUILD)/obj
+MAIN       = $(SRC)/$(TARGET).c
 
 # Microcontroller Settings
 FREQ_SYS   = 16000000
@@ -18,71 +21,70 @@ XRAM_SIZE  = 0x0300
 XRAM_LOC   = 0x0100
 CODE_SIZE  = 0x3800
 
-# Toolchain
+# Toolchain. macOS has no GNU objcopy: Homebrew's binutils is used when installed.
 CC         = sdcc
-OBJCOPY    = objcopy
+OBJCOPY   ?= $(firstword $(wildcard /opt/homebrew/opt/binutils/bin/objcopy /usr/local/opt/binutils/bin/objcopy) objcopy)
 PACK_HEX   = packihx
-WCHISP    ?= python3 tools/chprog.py
+WCHISP    ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3) tools/chprog.py
 
 # Compiler Flags
 CFLAGS  = -mmcs51 --model-small --no-xinit-opt
 CFLAGS += --xram-size $(XRAM_SIZE) --xram-loc $(XRAM_LOC) --code-size $(CODE_SIZE)
-CFLAGS += -I$(INCLUDE) -DFREQ_SYS=$(FREQ_SYS)
-CFILES  = $(SKETCH) $(wildcard $(INCLUDE)/*.c)
-RFILES  = $(CFILES:.c=.rel)
-CLEAN   = rm -f *.ihx *.lk *.map *.mem *.lst *.rel *.rst *.sym *.asm *.adb
+CFLAGS += -I$(SRC) -DFREQ_SYS=$(FREQ_SYS)
+CFILES  = $(MAIN) $(filter-out $(MAIN),$(wildcard $(SRC)/*.c))   # main first: SDCC links it first
+RFILES  = $(patsubst $(SRC)/%.c,$(OBJ)/%.rel,$(CFILES))
 
 # Symbolic Targets
 help:
 	@echo "Use the following commands:"
-	@echo "make all     compile, build and keep all files"
-	@echo "make hex     compile and build $(TARGET).hex"
-	@echo "make bin     compile and build $(TARGET).bin"
-	@echo "make flash   compile, build and upload $(TARGET).bin to device"
-	@echo "make clean   remove all build files"
+	@echo "make bin     build $(BUILD)/$(TARGET).bin"
+	@echo "make hex     build $(BUILD)/$(TARGET).hex"
+	@echo "make all     build both"
+	@echo "make flash   build and upload $(BUILD)/$(TARGET).bin to the pad (bootloader mode)"
+	@echo "make test    run the unit tests on this computer"
+	@echo "make clean   remove the build files"
 
-%.rel : %.c
+$(OBJ)/%.rel : $(SRC)/%.c $(wildcard $(SRC)/*.h)
+	@mkdir -p $(OBJ)
 	@echo "Compiling $< ..."
-	@$(CC) -c $(CFLAGS) $<
+	@$(CC) -c $(CFLAGS) $< -o $@
 
-$(TARGET).ihx: $(RFILES)
+$(OBJ)/$(TARGET).ihx: $(RFILES)
 	@echo "Building $(TARGET).ihx ..."
-	@$(CC) $(notdir $(RFILES)) $(CFLAGS) -o $(TARGET).ihx
+	@$(CC) $(RFILES) $(CFLAGS) -o $@
 
-$(TARGET).hex: $(TARGET).ihx
-	@echo "Building $(TARGET).hex ..."
-	@$(PACK_HEX) $(TARGET).ihx > $(TARGET).hex
+$(BUILD)/$(TARGET).hex: $(OBJ)/$(TARGET).ihx
+	@echo "Building $@ ..."
+	@$(PACK_HEX) $< > $@
 
-$(TARGET).bin: $(TARGET).ihx
-	@echo "Building $(TARGET).bin ..."
-	@$(OBJCOPY) -I ihex -O binary $(TARGET).ihx $(TARGET).bin
-	
-flash: $(TARGET).bin size removetemp
+$(BUILD)/$(TARGET).bin: $(OBJ)/$(TARGET).ihx
+	@echo "Building $@ ..."
+	@$(OBJCOPY) -I ihex -O binary $< $@
+
+bin: $(BUILD)/$(TARGET).bin size
+
+hex: $(BUILD)/$(TARGET).hex size
+
+all: bin hex
+
+flash: bin
 	@echo "Uploading to CH55x ..."
-	@$(WCHISP) $(TARGET).bin
-
-all: $(TARGET).bin $(TARGET).hex size
-
-hex: $(TARGET).hex size removetemp
-
-bin: $(TARGET).bin size removetemp
-
-bin-hex: $(TARGET).bin $(TARGET).hex size removetemp
+	@$(WCHISP) $(BUILD)/$(TARGET).bin
 
 install: flash
 
-size:
-	@echo "------------------"
-	@echo "FLASH: $(shell awk '$$1 == "ROM/EPROM/FLASH"      {print $$4}' $(TARGET).mem) bytes"
-	@echo "IRAM:  $(shell awk '$$1 == "Stack"           {print 248-$$10}' $(TARGET).mem) bytes"
-	@echo "XRAM:  $(shell awk '$$1 == "EXTERNAL" {print $(XRAM_LOC)+$$5}' $(TARGET).mem) bytes"
-	@echo "------------------"
+test:
+	@tests/run.sh
 
-removetemp:
-	@echo "Removing temporary files ..."
-	@$(CLEAN)
+size: $(OBJ)/$(TARGET).ihx
+	@echo "------------------"
+	@echo "FLASH: $(shell awk '$$1 == "ROM/EPROM/FLASH"      {print $$4}' $(OBJ)/$(TARGET).mem) bytes"
+	@echo "IRAM:  $(shell awk '$$1 == "Stack"           {print 248-$$10}' $(OBJ)/$(TARGET).mem) bytes"
+	@echo "XRAM:  $(shell awk '$$1 == "EXTERNAL" {print $(XRAM_LOC)+$$5}' $(OBJ)/$(TARGET).mem) bytes"
+	@echo "------------------"
 
 clean:
 	@echo "Cleaning all up ..."
-	@$(CLEAN)
-	@rm -f $(TARGET).hex $(TARGET).bin
+	@rm -rf $(OBJ) $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).hex
+
+.PHONY: help bin hex all flash install test size clean
