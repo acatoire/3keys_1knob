@@ -50,7 +50,26 @@ The other numbers are for other uses of the same pad (see "Modes 0 and 6"):
 | 1 to 5 | The Mythic Tools key map, one seat each |
 | 0 | Like the vendor: the keys `ch57x-keyboard-tool` uploaded, per layer. A freshly flashed pad is here, sends nothing and blinks orange until the tool has sent keys |
 | 6 | Like upstream: the keys set with `isp55e0` |
-| 7 | Nothing (spare) |
+| 7 | Event screens: the knob and keys 1-2 change screen, key 3 reloads (see "Mode 7") |
+
+### Mode 7: event screens
+
+For the screens shown at an event: one pad changes screen without a mouse. The keys are built
+into the firmware, like players 1 to 5, and the USB product string is `Mythic Keys Screen`.
+
+| Control | Key | Without changing the page | What the page can do with it |
+|---|---|---|---|
+| Knob clockwise / counter-clockwise | Right / Left arrow | next / previous slide in slide tools | next / previous screen |
+| Key 1 / key 2 | Page Up / Page Down | what presentation remotes send (PowerPoint, Keynote, Google Slides, PDF readers) | previous / next screen, or a bigger jump |
+| Knob press | Enter | clicks what has the focus | opens or confirms the screen shown |
+| Key 3 | F5 | reloads the page in Chrome, Edge and Firefox on Windows and Linux | catch F5 and reload only the data |
+
+- The knob and the buttons send different keys on purpose: a page can treat them alike today and
+  apart later, without flashing the pads again.
+- Every key sits at the same place on QWERTY and AZERTY.
+- A real reload leaves the browser's fullscreen (Fullscreen API); kiosk mode is not affected.
+  Safari does not reload on F5. In both cases the page should catch F5 itself.
+- Layers do not change mode 7.
 
 Why not a register at flash time: it needs a computer and a list kept in sync with the pads, and
 reassigning a pad at the table means reflashing. The chip ID gives uniqueness for free; the seat
@@ -94,7 +113,7 @@ keeps upstream's all-white.
 | 4 | ○ ○ ● | yellow |
 | 5 | ● ○ ● | purple |
 | 6 | ○ ● ● | cyan (isp55e0 keys) |
-| 7 | ● ● ● | white (spare) |
+| 7 | ● ● ● | white (event screens) |
 
 To align with the player colours of the app's game screen if it has fixed ones.
 
@@ -106,7 +125,7 @@ To align with the player colours of the app's game screen if it has fixed ones.
   blinking = being edited, steady = saved. (Number 0, all off, shows as one dim blink of all
   three so the mode stays visible.)
 - Each key toggles its LED. Values 0 to 7: 1 to 5 are the players, 0 vendor mode, 6 isp55e0
-  keys, 7 spare.
+  keys, 7 event screens.
 - Knob press saves to data flash, the LEDs blink green twice, the pad restarts (the USB
   descriptors are only read at enumeration, so the phone sees the new product string).
 - Turning the knob also steps the value up and down, as a second way in.

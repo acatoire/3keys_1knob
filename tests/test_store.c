@@ -196,8 +196,23 @@ int main(int argc, char** argv) {
   CHECK(sentCount == 0, "player 0 unbound key sends nothing");
   sentReset(); MK_send(0, 2, MK_KEY2);
   CHECK(sentCount == 0, "player 0 layer 2 key 2 (never bound) sends nothing");
-  sentReset(); MK_send(7, 1, MK_KEY1);
-  CHECK(sentCount == 0, "player 7 sends nothing");
+  {                                         // mode 7, event screens. Expected values are HID
+    struct { uint8_t control; uint8_t usage; const char* name; } screen[] = {  // usages (+136)
+      { MK_KEY1,     0x4B, "key 1 = Page Up" },
+      { MK_KEY2,     0x4E, "key 2 = Page Down" },
+      { MK_KEY3,     0x3E, "key 3 = F5" },
+      { MK_KNOB_SW,  0x28, "knob press = Enter" },
+      { MK_KNOB_CW,  0x4F, "knob cw = Right arrow" },
+      { MK_KNOB_CCW, 0x50, "knob ccw = Left arrow" },
+    };
+    for(int i = 0; i < 6; i++) {
+      sentReset(); MK_send(7, 1, screen[i].control);
+      CHECK(sentCount == 1 && sentKind == SENT_TYPE && sentA == screen[i].usage + 136u,
+            "player 7 %s (sent 0x%02X)", screen[i].name, sentA);
+      sentReset(); MK_send(7, 3, screen[i].control);
+      CHECK(sentA == screen[i].usage + 136u, "player 7 ignores the layer: %s", screen[i].name);
+    }
+  }
 
   printf("%d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;

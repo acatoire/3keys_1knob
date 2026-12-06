@@ -55,9 +55,19 @@ __code uint8_t MK_SEAT_KEYS[MK_SEATS][6] = {
   {  'v',   'x',   KBD_KEY_KP_5, KBD_KEY_RETURN, 't', 'u' },  // player 5
 };
 
+// Mode 7, event screens: the knob steps through the screens, the buttons do it too for
+// whoever prefers them, key 3 reloads. Knob and buttons send different keys, so a page
+// can tell them apart; Page Up / Page Down are also what presentation remotes send, so the
+// pad drives slides as well. All of them sit at the same place on QWERTY and AZERTY.
+__code uint8_t MK_SCREEN_KEYS[6] = {
+  // key 1,         key 2,             key 3,       knob press,     cw,                  ccw
+  KBD_KEY_PAGE_UP, KBD_KEY_PAGE_DOWN, KBD_KEY_F5, KBD_KEY_RETURN, KBD_KEY_RIGHT_ARROW, KBD_KEY_LEFT_ARROW
+};
+
 void MK_send(uint8_t player, uint8_t layer, uint8_t control) {
   uint8_t s, type;
   if(player >= 1 && player <= MK_SEATS) KBD_type(MK_SEAT_KEYS[player - 1][control]);
+  else if(player == MK_PLAYER_SCREEN) KBD_type(MK_SCREEN_KEYS[control]);
   else if(player == MK_PLAYER_ISP) KBD_type(MK_flashRead(MK_FLASH_KEYS + control));  // 0 = nothing
   else if(player == MK_PLAYER_VENDOR) {
     s = MK_slot(layer, control);

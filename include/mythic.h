@@ -7,7 +7,7 @@
 //   1..5  the Mythic Tools key map, one seat each (keys built into the firmware)
 //   0     like the vendor: the keys ch57x-keyboard-tool uploaded, per layer
 //   6     like upstream: the keys in bytes 0..5, set with isp55e0
-//   7     nothing (spare)
+//   7     event screens: arrows, Page Up / Page Down, Enter, F5 (built into the firmware)
 // The USB serial number comes from the chip's factory ID, so every pad is unique.
 
 #pragma once
@@ -25,6 +25,7 @@
 #define MK_SEATS            5         // players 1..5
 #define MK_PLAYER_VENDOR    0         // keys from ch57x-keyboard-tool
 #define MK_PLAYER_ISP       6         // keys from isp55e0
+#define MK_PLAYER_SCREEN    7         // event screens
 #define MK_LAYERS           3
 #define MK_CONTROLS         6
 

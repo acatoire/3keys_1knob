@@ -55,6 +55,7 @@ uint8_t MK_blue(uint8_t n)  { return MK_COLOURS[n & 7][2]; }
 // USB strings, UTF-16LE: [length, type 3, char, 0, char, 0, ...]
 // -----------------------------------------------------------------------------------
 __code char MK_PRODUCT[] = "Mythic Keys";
+__code char MK_SCREEN[] = " Screen";
 __code char MK_HEX[] = "0123456789ABCDEF";
 
 static uint8_t put(__xdata uint8_t* buf, uint8_t len, char c) {
@@ -73,6 +74,9 @@ uint8_t MK_stringDescr(uint8_t index, __xdata uint8_t* buf) {
       len = put(buf, len, ' ');
       len = put(buf, len, 'P');
       len = put(buf, len, '0' + b);
+    }
+    else if(b == MK_PLAYER_SCREEN) {          // "Mythic Keys Screen"
+      for(i = 0; MK_SCREEN[i]; i++) len = put(buf, len, MK_SCREEN[i]);
     }
   }
   else {                                      // serial: "MK-" + chip ID, 8 hex digits
