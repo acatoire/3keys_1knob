@@ -57,6 +57,21 @@ void USB_EP0_SETUP(void) {
     else {                                        // standard request
       switch(SetupReq) {                          // request ccfType
         case USB_GET_DESCRIPTOR:
+          #ifdef USB_STR_DESCR_ram
+          if(USB_setupBuf->wValueH == USB_DESCR_TYP_STRING
+             && (USB_setupBuf->wValueL == 2 || USB_setupBuf->wValueL == 3)) {
+            // Copied from XRAM (it overwrites the setup packet, read above). A plain loop:
+            // no call from the interrupt into code the main loop also runs. Shorter than
+            // EP0_SIZE: one packet, nothing left for USB_EP0_IN.
+            __xdata uint8_t* str = USB_STR_DESCR_ram(USB_setupBuf->wValueL);
+            uint8_t n;
+            len = str[0];
+            if(SetupLen < len) len = SetupLen;
+            for(n = 0; n < len; n++) EP0_buffer[n] = str[n];
+            SetupLen = 0;
+            break;
+          }
+          #endif
           switch(USB_setupBuf->wValueH) {
 
             case USB_DESCR_TYP_DEVICE:            // Device Descriptor
@@ -100,7 +115,11 @@ void USB_EP0_SETUP(void) {
 
             #ifdef USB_REPORT_DESCR
             case USB_DESCR_TYP_REPORT:
-              if(USB_setupBuf->wValueL == 0) {
+              if(USB_setupBuf->wValueL == 0 && USB_setupBuf->wIndexL == 1) {
+                pDescr = ConfigReportDescr;       // Mythic Keys: vendor config interface
+                len = ConfigReportDescrLen;
+              }
+              else if(USB_setupBuf->wValueL == 0) {
                 pDescr = USB_REPORT_DESCR;
                 len = USB_REPORT_DESCR_LEN;
               }
@@ -296,7 +315,9 @@ void USB_EP0_IN(void) {
 
     case USB_GET_DESCRIPTOR:
       len = SetupLen >= EP0_SIZE ? EP0_SIZE : SetupLen;
-      USB_EP0_copyDescr(len);                     // copy descriptor to Ep0                                
+      // len 0 (the transfer ended on a full packet): copy nothing. The copy loop counts
+      // with djnz, so 0 would copy 256 bytes past EP0_buffer.
+      if(len) USB_EP0_copyDescr(len);             // copy descriptor to Ep0
       SetupLen  -= len;
       pDescr    += len;
       UEP0_T_LEN = len;
@@ -317,6 +338,9 @@ void USB_EP0_IN(void) {
 
 void USB_EP0_OUT(void) {
   UEP0_T_LEN = 0;
+  #ifdef USB_EP0_OUT_handler
+  if(USB_EP0_OUT_handler()) return;               // data stage of a control write: the
+  #endif                                          // status stage (IN, 0 bytes) stays ACK
   UEP0_CTRL |= UEP_R_RES_ACK | UEP_T_RES_NAK;     // respond Nak
 }
 

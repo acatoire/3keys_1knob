@@ -7,3 +7,5 @@
 
 void HID_init(void);                                      // setup USB-HID
 void HID_sendReport(__xdata uint8_t* buf, uint8_t len);   // send HID report
+uint8_t HID_EP2_waiting(void);                            // config message length, 0 = none
+void HID_EP2_next(void);                                  // done with it: accept the next
