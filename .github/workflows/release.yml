@@ -1,6 +1,6 @@
 # A tag v* publishes the firmware as a GitHub release.
 #
-#   git tag v0.1.0 && git push origin v0.1.0        # v0.1.0-rc1: published as a pre-release
+#   git tag v2.0.0 && git push origin v2.0.0        # v2.0.0-rc1: published as a pre-release
 #
 # The release is built here, from the tag, after the unit tests: never from a file on
 # someone's computer. It holds 3keys_1knob.bin (for tools/chprog.py), 3keys_1knob.hex
