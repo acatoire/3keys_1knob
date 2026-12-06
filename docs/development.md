@@ -127,8 +127,8 @@ To change the keys of a seat: `MK_SEAT_KEYS` in `src/mk_store.c`. Event screens:
 `MK_SCREEN_KEYS`. A key is an ASCII character, or a `KBD_KEY_*` code from `src/usb_conkbd.h`.
 Use only keys that sit at the same place on QWERTY and AZERTY.
 
-Watch out: `usb_conkbd.c`, `usb_conkbd.h` and `usb_hid.h` use Windows line endings (CRLF). Keep
-them: an editor or script that rewrites them as LF turns a 3-line change into a whole-file diff.
+Watch out: `usb_conkbd.c`, `usb_conkbd.h`, `usb_hid.c` and `usb_hid.h` use Windows line endings
+(CRLF). Keep them: an editor or script that rewrites them as LF turns a 3-line change into a whole-file diff.
 
 ## Mode 6: keys with isp55e0
 

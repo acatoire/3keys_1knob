@@ -24,7 +24,8 @@
 // USB configuration descriptor
 #define USB_MAX_POWER_mA    50          // max power in mA
 
-// USB descriptor strings
+// USB descriptor strings. Mythic Keys sends its own product and serial strings (player
+// number, chip ID: src/mythic.c); PRODUCT_STR and SERIAL_STR are upstream's, not sent.
 #define MANUFACTURER_STR    'w','a','g','i','m','i','n','a','t','o','r'
 #define PRODUCT_STR         'M','a','c','r','o','P','a','d'
 #define SERIAL_STR          'C','H','5','5','2','x','H','I','D'

@@ -58,6 +58,12 @@ __code char MK_PRODUCT[] = "Mythic Keys";
 __code char MK_SCREEN[] = " Screen";
 __code char MK_HEX[] = "0123456789ABCDEF";
 
+// Built once by MK_stringsInit, before USB starts. The USB interrupt only copies them:
+// it must not call into this file (Data-Flash registers and SDCC's overlaid parameters
+// are shared with the main loop).
+__xdata uint8_t MK_productDescr[MK_PRODUCT_DESCR_SIZE];
+__xdata uint8_t MK_serialDescr[MK_SERIAL_DESCR_SIZE];
+
 static uint8_t put(__xdata uint8_t* buf, uint8_t len, char c) {
   buf[len] = c;
   buf[len + 1] = 0;
@@ -92,4 +98,9 @@ uint8_t MK_stringDescr(uint8_t index, __xdata uint8_t* buf) {
   buf[0] = len;
   buf[1] = USB_DESCR_TYP_STRING;
   return len;
+}
+
+void MK_stringsInit(void) {
+  MK_stringDescr(2, MK_productDescr);
+  MK_stringDescr(3, MK_serialDescr);
 }

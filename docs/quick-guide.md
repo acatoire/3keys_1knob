@@ -13,13 +13,13 @@ At every start the LEDs show who the pad is:
 
 1. **A white light runs over the 3 LEDs** for about 1 second: the pad is alive.
 2. **The player number shows for 10 seconds**, steady, in its colour (table below). Then the LEDs go
-   dark.
+   dark (number 0 without keys keeps blinking orange until keys are uploaded).
 
 The keys work during the whole sequence. Each key press flashes its LED in the player's colour.
 
 | Number | LEDs (1 2 3) | Colour |
 |---|---|---|
-| 0 | ○ ○ ○ dim, all three | orange: **blinking** while no key was uploaded, steady after |
+| 0 | ○ ○ ○ dim, all three | orange: **blinking** for as long as no key is uploaded, steady after |
 | 1 | ● ○ ○ | red |
 | 2 | ○ ● ○ | green |
 | 3 | ● ● ○ | blue |

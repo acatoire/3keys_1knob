@@ -50,7 +50,7 @@ the first test finds out which one it is on the board.
 |---|---|---|---|---|
 | S1 | Chaser | Plug in | A white dot runs over the 3 LEDs for about 1 s | |
 | S2 | Player number | After S1, numbers 1 to 7 in turn | 10 s steady, in binary (LED 1 = 1, LED 2 = 2, LED 3 = 4), colours: 1 red, 2 green, 3 blue, 4 yellow, 5 purple, 6 cyan, 7 white. Then dark | |
-| S3 | Number 0 | Number 0, with and without uploaded keys on the layer | All three dim orange: blinking without keys, steady with keys | yes |
+| S3 | Number 0 | Number 0, with and without uploaded keys on the layer | All three dim orange. Without keys: blinking, and still blinking after the 10 s. With keys: steady for 10 s, then dark | yes |
 | S4 | LED order | Number 1 | Only the LED of key 1 lights. Note which physical key that is | |
 | S5 | Keys during the display | Press keys during S1 and S2 | They are sent at once | |
 | S6 | Key flash | Press each key, number 3 | Its LED flashes blue and fades within about a quarter of a second | |
@@ -59,7 +59,7 @@ the first test finds out which one it is on the board.
 
 | ID | Test | Steps | Expected | Unit |
 |---|---|---|---|---|
-| P1 | Enter | Hold keys 1 + 2 + 3, plug in, release | No chaser; the current number blinks, about twice a second | |
+| P1 | Enter | Hold keys 1 + 2 + 3, plug in, release | No chaser; the current number blinks, about 1.5 times a second | |
 | P2 | Keys flip bits | Press key 1, then key 3 | LED 1 toggles, then LED 3; the colour follows the number | |
 | P3 | Knob counts | Turn one detent each way, then past 7 | +1 / −1, 7 wraps to 0 and 0 to 7 | |
 | P4 | Save | Press the knob | Two green blinks, restart, the new number shows steady | |
@@ -127,7 +127,7 @@ USB keyboard):
 | J6 | Mouse binding | Bind a key to a mouse action | The key sends nothing (not supported) | yes |
 | J7 | Sequence | Bind a key to a 3-key sequence | Only the first key is sent (documented limit) | yes |
 | J8 | Layers | Upload layers 1, 2, 3; a layer 4 | Layers 1-3 kept (L5); layer 4 changes nothing | yes |
-| J9 | Kept | Unplug, plug in | The uploaded keys are still there | yes |
+| J9 | Kept | Unplug, plug in | The uploaded keys are still there | |
 | J10 | LED command | `ch57x-keyboard-tool led 1` | Nothing breaks; the LEDs are not changed (ignored for now) | yes |
 
 ## 10. Number 6: keys from isp55e0
@@ -143,9 +143,9 @@ USB keyboard):
 |---|---|---|---|---|
 | T1 | Five pads on one hub | 5 pads, numbers 1-5, hub on the phone | All start, colours right, the app tells them apart | |
 | T2 | Power | T1 for 30 min, LEDs flashing | No restart, no lost pad, the phone charges if the hub has a power input | |
-| T3 | Host asleep | Plugged into a computer, put it to sleep, wake it | The pad works again without a replug; it never froze | |
+| T3 | Host asleep | Plugged into a computer, put it to sleep, press keys and turn the knob, wake it | The pad works again without a replug; it never froze; no key repeats at wake-up | |
 | T4 | Charger only | Plug into a USB charger (no host) for 1 min, then into a computer | Starts normally | |
-| T5 | Windows | Plug into Windows, press Caps Lock on another keyboard | No error, the pad keeps working | |
+| T5 | Windows | Plug into Windows, press Caps Lock on another keyboard | No error in the Device Manager, the pad keeps working | |
 | T6 | Latency | Press keys quickly on the phone | Each press lands, no visible lag | |
 
 ## Results

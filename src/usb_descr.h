@@ -81,7 +81,8 @@ extern __code uint16_t InterfDescr[];
 #define USB_STR_DESCR_i4    (uint8_t*)InterfDescr
 #define USB_STR_DESCR_ix    (uint8_t*)SerDescr
 
-// Mythic Keys: strings 2 (product) and 3 (serial) are built at run time into EP0_buffer
-// (player number, chip ID), not read from code space.
+// Mythic Keys: strings 2 (product) and 3 (serial) depend on the player number and the
+// chip ID, so they are not in code space: built once at start-up (MK_stringsInit) into
+// XRAM, and only copied by the USB interrupt.
 #include "mythic.h"
-#define USB_STR_DESCR_ram(index, buf) MK_stringDescr(index, buf)
+#define USB_STR_DESCR_ram(index) ((index) == 2 ? MK_productDescr : MK_serialDescr)

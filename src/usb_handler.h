@@ -21,6 +21,7 @@ extern uint8_t SetupReq;
 // ===================================================================================
 void HID_setup(void);
 void HID_reset(void);
+uint8_t HID_control(void);
 void HID_EP1_IN(void);
 void HID_EP2_OUT(void);
 
@@ -30,6 +31,7 @@ void HID_EP2_OUT(void);
 // Custom USB handler functions
 #define USB_INIT_handler    HID_setup         // init custom endpoints
 #define USB_RESET_handler   HID_reset         // custom USB reset handler
+#define USB_CTRL_NS_handler HID_control       // HID class requests
 
 // Endpoint callback functions
 #define EP0_SETUP_callback  USB_EP0_SETUP

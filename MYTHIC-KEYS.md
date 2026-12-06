@@ -35,7 +35,8 @@ wire.
 **Serial number: unique, automatic, never set by hand.** The CH552 has a factory chip ID in ROM
 (`ROM_CHIP_ID_LO` / `_HI` at `0x3FFC` / `0x3FFE`, in `src/ch554.h`). The USB serial string is
 built from it at start-up (`MK-1A2B3C4D`), so every pad is told apart without a register, and a
-pad keeps its serial whatever it is set to. Today `SERIAL_STR` is a fixed string in `config.h`.
+pad keeps its serial whatever it is set to. (`PRODUCT_STR` and `SERIAL_STR` in `config.h` are
+upstream's fixed strings, no longer sent.)
 
 **Player number: chosen on the pad, stored in data flash.** It says which seat the pad is for
 (1 to 5). It is what decides the pad's keys: one binary for every pad, and the pad sends its
@@ -200,9 +201,12 @@ firmware before running `isp55e0` (flashing then unplugging does it).
 
 **USB layout.** Interface 0 is the keyboard (keys and media keys, IN `0x81`), interface 1 the
 vendor's config interface copied byte for byte (vendor usage page `0xFF00`, report ID 3, OUT `0x02`,
-64 bytes). The keyboard has no OUT endpoint any more: its LEDs (Caps Lock…) come over the control
-endpoint, which the pad refuses, as upstream did for every class request. While a message is being
-saved, the config endpoint answers NAK, so the tool waits instead of overwriting it.
+64 bytes). The keyboard has no OUT endpoint any more, and no LED output report (Num Lock, Caps
+Lock…) in its report descriptor: the pad has no such LEDs, and without an OUT endpoint the host
+would send them with `SET_REPORT` on the control endpoint. While a message is being saved, the
+config endpoint answers NAK, so the tool waits instead of overwriting it. The product and serial
+strings are built once at start-up into XRAM; the USB interrupt only copies them (it must not call
+the Data-Flash code the main loop also runs).
 
 ## Data flash layout
 
@@ -257,7 +261,10 @@ NeoPixel, system). Found, and fixed in this branch unless said:
   buffers). Latent with upstream's descriptors. Fixed: no copy for 0.
 - **`HID_sendReport` waits forever** when the host does not poll (not configured yet, or
   suspended): the pad hangs until the watchdog resets it. Fixed: nothing sent before
-  configuration, and a report waiting more than about 40 ms is dropped.
+  configuration; after one wait of 65536 loop turns (some 100 ms, to measure on a pad) the host
+  counts as away, and each new report replaces the unread one without waiting, until the host
+  reads again. Replacing, not dropping: a dropped release would leave the press waiting in the
+  endpoint, a stuck key when the host wakes up.
 - **Bootloader LEDs before the clock is set.** Upstream lit the LEDs in white before
   `CLK_config()`, at the default 6 MHz, while the NeoPixel timing is written for 16 MHz: the
   colour was not reliable. Fixed: clock first.
@@ -270,7 +277,8 @@ NeoPixel, system). Found, and fixed in this branch unless said:
   parentheses; mode 0 can send such keys.
 - Not changed: the keyboard interface says "boot keyboard" while its reports carry a report ID
   (fine for phones and computers in report mode, wrong for a BIOS); the pad refuses HID class
-  requests (SET_IDLE, and now the keyboard LEDs' SET_REPORT), as upstream did, to check on Windows;
+  requests with a data stage (`SET_REPORT`; `SET_IDLE` and `SET_PROTOCOL` are now accepted and
+  ignored), to check on Windows;
   the knob decoding (B on the falling edge of A) counts one step per detent on upstream's encoder,
   to check on ours. The VID/PID stays the vendor's (`1189:8890`) on purpose: it is how
   `ch57x-keyboard-tool` finds the pad for mode 0.
@@ -298,7 +306,8 @@ The messages it feeds are the ones `ch57x-keyboard-tool` really sends, printed b
 `bind_key` / `set_led` into `tests/k8890-messages.txt`; the expected key codes come from the USB HID
 tables, not from those messages. Each check was seen red against a precise defect (wrong item,
 swapped bytes, wrong knob id, 4 layers, format at every start, wrong mode 6 byte, wrong numpad
-code, mouse leaving the old key, overlapping slots, unknown ids not filtered). Not covered: the USB
+code, mouse leaving the old key, overlapping slots, unknown ids not filtered, a swapped or
+AZERTY-moving key in a seat, a media key losing its high byte). Not covered: the USB
 code and the main loop, which need a pad.
 
 ## First steps
@@ -307,6 +316,6 @@ code and the main loop, which need a pad.
    check keys, knob and LEDs on the app's test page (Settings > Game > USB keyboard).
 2. Flash this branch: serial from the chip ID, the orange blink of mode 0.
 3. Player number mode and the key map per seat; mode 6 with `isp55e0`.
-4. Mode 0: upload `samples/mythic-keys.yaml`'s player entry with `ch57x-keyboard-tool`, no sudo;
-   then layer mode.
+4. Mode 0: upload a config with `ch57x-keyboard-tool` (player 3's keys, as in
+   `tests/k8890-messages.txt`), no sudo; then layer mode.
 5. LED modes on the pad (key, memo), then the output report for the game-driven ones.

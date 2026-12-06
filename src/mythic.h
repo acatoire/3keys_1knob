@@ -73,5 +73,13 @@ uint8_t MK_green(uint8_t n);
 uint8_t MK_blue(uint8_t n);
 
 // USB string descriptors 2 (product, with the player number) and 3 (serial, from the
-// chip ID), written into buf; returns the descriptor's length in bytes.
+// chip ID), written into buf; returns the descriptor's length in bytes. Main loop only.
 uint8_t MK_stringDescr(uint8_t index, __xdata uint8_t* buf);
+
+// Both descriptors, built once at start-up (call before KBD_init). The USB interrupt
+// copies them from here and calls nothing else of this file.
+#define MK_PRODUCT_DESCR_SIZE 40        // "Mythic Keys Screen": 2 + 2 x 18 = 38
+#define MK_SERIAL_DESCR_SIZE  24        // "MK-" + 8 hex digits: 2 + 2 x 11 = 24
+extern __xdata uint8_t MK_productDescr[MK_PRODUCT_DESCR_SIZE];
+extern __xdata uint8_t MK_serialDescr[MK_SERIAL_DESCR_SIZE];
+void    MK_stringsInit(void);

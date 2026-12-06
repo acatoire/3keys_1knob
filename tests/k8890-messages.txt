@@ -57,6 +57,12 @@ MSG 03 fe 01 01 01 00 00 00 00
 MSG 03 03 11 01 00 00 00 00 00
 MSG 03 03 11 01 01 02 09 00 00
 MSG 03 aa aa 00 00 00 00 00 00
+# Not printed by the tool: written by hand in its format (media key: low byte, high byte),
+# for a consumer usage above 0xFF. Calculator = 0x0192.
+CASE layer2 key3 calculator
+MSG 03 fe 02 01 01 00 00 00 00
+MSG 03 03 22 92 01 00 00 00 00
+MSG 03 aa aa 00 00 00 00 00 00
 CASE led 2
 MSG 03 a1 01 00 00 00 00 00 00
 MSG 03 b0 18 02 00 00 00 00 00

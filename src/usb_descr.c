@@ -48,7 +48,7 @@ __code USB_CFG_DESCR_HID CfgDescr = {
     .bDescriptorType    = USB_DESCR_TYP_INTERF,   // interface descriptor: 0x04
     .bInterfaceNumber   = 0,                      // number of this interface: 0
     .bAlternateSetting  = 0,                      // value used to select alternative setting
-    .bNumEndpoints      = 1,                      // IN only: the LEDs come over EP0
+    .bNumEndpoints      = 1,                      // IN only: no LED output report
     .bInterfaceClass    = USB_DEV_CLASS_HID,      // interface class: HID (0x03)
     .bInterfaceSubClass = 1,                      // boot interface
     .bInterfaceProtocol = 1,                      // keyboard
@@ -137,17 +137,9 @@ __code uint8_t ReportDescr[] ={
     0x19, 0x00,                    //   USAGE_MINIMUM (Reserved (no event indicated))
     0x29, 0xe7,                    //   USAGE_MAXIMUM (Keyboard Right GUI)
     0x81, 0x00,                    //   INPUT (Data,Ary,Abs)
-    0x05, 0x08,                    //   USAGE_PAGE (LEDs)
-    0x19, 0x01,                    //   USAGE_MINIMUM (Num Lock)
-    0x29, 0x05,                    //   USAGE_MAXIMUM (Kana)
-    0x15, 0x00,                    //   LOGICAL_MINIMUM (0)
-    0x25, 0x01,                    //   LOGICAL_MAXIMUM (1)
-    0x95, 0x05,                    //   REPORT_COUNT (5)
-    0x75, 0x01,                    //   REPORT_SIZE (1)
-    0x91, 0x02,                    //   OUTPUT (Data,Var,Abs)
-    0x95, 0x01,                    //   REPORT_COUNT (1)
-    0x75, 0x03,                    //   REPORT_SIZE (3)
-    0x91, 0x03,                    //   OUTPUT (Cnst,Var,Abs)
+    // Mythic Keys: no LED output report (Num Lock, Caps Lock...). The pad has no such
+    // LEDs and the keyboard has no OUT endpoint any more, so the host would send them
+    // with SET_REPORT on the control endpoint at each Caps Lock press.
     0xc0,                          // END_COLLECTION
     0x05, 0x0c,                    // USAGE_PAGE (Consumer Devices)
     0x09, 0x01,                    // USAGE (Consumer Control)

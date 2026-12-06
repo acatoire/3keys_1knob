@@ -22,6 +22,8 @@ The comment carries a hidden marker: the next run edits it instead of adding
 a new one, so a pull request keeps one report, always the latest.
 """
 
+from __future__ import annotations   # int | None on Python 3.9 (macOS system python3)
+
 import json
 import os
 import re
@@ -157,6 +159,8 @@ def main() -> int:
             post_comment(body)
         except urllib.error.HTTPError as e:   # a fork's pull request: read-only token
             print(f"::warning::Report comment not posted: HTTP {e.code}", file=sys.stderr)
+        except urllib.error.URLError as e:    # network: the summary has the report
+            print(f"::warning::Report comment not posted: {e.reason}", file=sys.stderr)
     return 0 if ok else 1
 
 

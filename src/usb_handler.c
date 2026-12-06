@@ -60,10 +60,14 @@ void USB_EP0_SETUP(void) {
           #ifdef USB_STR_DESCR_ram
           if(USB_setupBuf->wValueH == USB_DESCR_TYP_STRING
              && (USB_setupBuf->wValueL == 2 || USB_setupBuf->wValueL == 3)) {
-            // Built straight into EP0_buffer (it overwrites the setup packet, read above).
-            // Shorter than EP0_SIZE: one packet, nothing left for USB_EP0_IN.
-            len = USB_STR_DESCR_ram(USB_setupBuf->wValueL, EP0_buffer);
+            // Copied from XRAM (it overwrites the setup packet, read above). A plain loop:
+            // no call from the interrupt into code the main loop also runs. Shorter than
+            // EP0_SIZE: one packet, nothing left for USB_EP0_IN.
+            __xdata uint8_t* str = USB_STR_DESCR_ram(USB_setupBuf->wValueL);
+            uint8_t n;
+            len = str[0];
             if(SetupLen < len) len = SetupLen;
+            for(n = 0; n < len; n++) EP0_buffer[n] = str[n];
             SetupLen = 0;
             break;
           }

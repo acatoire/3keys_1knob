@@ -75,17 +75,45 @@ static void vendorLeftovers(void) {
 // HID usage codes (USB HID Usage Tables, keyboard page 0x07)
 #define HID_A 0x04
 #define HID_B 0x05
+#define HID_C 0x06
+#define HID_D 0x07
+#define HID_E 0x08
 #define HID_F 0x09
+#define HID_G 0x0A
+#define HID_H 0x0B
+#define HID_I 0x0C
 #define HID_J 0x0D
 #define HID_K 0x0E
 #define HID_L 0x0F
+#define HID_M 0x10
 #define HID_N 0x11
+#define HID_O 0x12
+#define HID_P 0x13
+#define HID_Q 0x14
+#define HID_R 0x15
+#define HID_S 0x16
+#define HID_T 0x17
+#define HID_U 0x18
+#define HID_V 0x19
+#define HID_W 0x1A
+#define HID_X 0x1B
+#define HID_Z 0x1D
 #define HID_ENTER 0x28
 #define HID_KP1 0x59
 #define HID_KP3 0x5B
 #define HID_CTRL 0x01                       // modifier bits: left ctrl, left shift
 #define HID_SHIFT 0x02
 #define CONSUMER_VOLUME_UP 0x00E9
+#define CONSUMER_CALCULATOR 0x0192          // above 0xFF: needs both bytes
+
+// The HID usage KBD_type(key) puts in the report, by the rules of src/usb_conkbd.c for the
+// keys the built-in maps use: a lower-case letter is its usage (a = 0x04), a KBD_KEY_* code
+// is the usage + 136. Anything else: 0.
+static unsigned usageOfTyped(unsigned key) {
+  if(key >= 136) return key - 136;
+  if(key >= 'a' && key <= 'z') return key - 'a' + HID_A;
+  return 0;
+}
 
 int main(int argc, char** argv) {
   int i, before;
@@ -145,6 +173,9 @@ int main(int argc, char** argv) {
                                               CONSUMER_VOLUME_UP >> 8, "layer 3 volume up");
   expectBinding(1, MK_KEY1, MK_BIND_KEY, 0, HID_L, "layer 1 key 1 still l");
   CHECK(MK_programmed(2) && MK_programmed(3), "layers 2 and 3 programmed");
+  feed("layer2 key3 calculator");                 // red if the high byte is lost
+  expectBinding(2, MK_KEY3, MK_BIND_MEDIA, CONSUMER_CALCULATOR & 0xFF, CONSUMER_CALCULATOR >> 8,
+                "layer 2 calculator");
 
   feed("layer1 key3 sequence a,b"); expectBinding(1, MK_KEY3, MK_BIND_KEY, 0, HID_A, "sequence keeps its first key");
   feed("layer1 key3 shift-f");      expectBinding(1, MK_KEY3, MK_BIND_KEY, HID_SHIFT, HID_F, "shift-f");
@@ -168,6 +199,30 @@ int main(int argc, char** argv) {
   CHECK(!memcmp(keep, flash, 16), "bytes 0..15 (mode 6 keys, player, layer, marker) untouched");
 
   // --- what each mode sends ------------------------------------------------------------
+  {                                         // players 1..5: every control of every seat, as
+    static const uint8_t seat[MK_SEATS][MK_CONTROLS] = {  // HID usages, in the order of MK_KEY1..
+      // key 1, key 2, key 3,       knob press, cw,    ccw       (docs/quick-guide.md)
+      { HID_D, HID_E, HID_KP1,     HID_ENTER,  HID_B, HID_C },
+      { HID_H, HID_I, HID_KP1 + 1, HID_ENTER,  HID_F, HID_G },
+      { HID_L, HID_N, HID_KP1 + 2, HID_ENTER,  HID_J, HID_K },
+      { HID_R, HID_S, HID_KP1 + 3, HID_ENTER,  HID_O, HID_P },
+      { HID_V, HID_X, HID_KP1 + 4, HID_ENTER,  HID_T, HID_U },
+    };
+    static const uint8_t moves[] = { HID_A, HID_Q, HID_Z, HID_W, HID_M };  // QWERTY != AZERTY
+    for(int p = 1; p <= MK_SEATS; p++) {
+      for(int c = 0; c < MK_CONTROLS; c++) {
+        unsigned usage;
+        sentReset(); MK_send(p, 1, c);
+        usage = usageOfTyped(sentA);
+        CHECK(sentCount == 1 && sentKind == SENT_TYPE && usage == seat[p - 1][c],
+              "player %d control %d sends usage 0x%02X, expected 0x%02X", p, c, usage, seat[p - 1][c]);
+        for(unsigned m = 0; m < sizeof moves; m++)
+          CHECK(usage != moves[m], "player %d control %d: usage 0x%02X moves on AZERTY", p, c, usage);
+        sentReset(); MK_send(p, 3, c);
+        CHECK(usageOfTyped(sentA) == seat[p - 1][c], "player %d control %d ignores the layer", p, c);
+      }
+    }
+  }
   sentReset(); MK_send(3, 1, MK_KEY3);
   CHECK(sentKind == SENT_TYPE && sentA == KBD_KEY_KP_3, "player 3 key 3 = numpad 3");
   sentReset(); MK_send(3, 1, MK_KNOB_SW);
@@ -192,6 +247,8 @@ int main(int argc, char** argv) {
   CHECK(sentKind == SENT_CODE && sentA == HID_CTRL && sentB == HID_A, "player 0 layer 2 key 1 = ctrl-a");
   sentReset(); MK_send(0, 3, MK_KEY2);
   CHECK(sentKind == SENT_MEDIA && sentA == CONSUMER_VOLUME_UP, "player 0 layer 3 key 2 = volume up");
+  sentReset(); MK_send(0, 2, MK_KEY3);
+  CHECK(sentKind == SENT_MEDIA && sentA == CONSUMER_CALCULATOR, "player 0 layer 2 key 3 = calculator (sent 0x%04X)", sentA);
   sentReset(); MK_send(0, 1, MK_KEY1);
   CHECK(sentCount == 0, "player 0 unbound key sends nothing");
   sentReset(); MK_send(0, 2, MK_KEY2);

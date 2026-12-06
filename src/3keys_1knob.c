@@ -131,7 +131,7 @@ void playerMode(void) {
     }
     swLast = !PIN_read(PIN_ENC_SW);
 
-    if(t & 0x40) LED_bits(value, 128);      // blink about 3 times a second
+    if(t & 0x40) LED_bits(value, 128);      // blink about 1.5 times a second
     else LED_off();
     LED_show();
     t++;
@@ -185,7 +185,7 @@ void layerMode(void) {
 #define SHOW_TICKS     1800                 // then about 10 s of the player number
 
 void main(void) {
-  uint8_t player, layer, keys, now, pressed, i, len;
+  uint8_t player, layer, keys, now, pressed, i, len, blink = 0;
   __bit programmed;
   __idata uint8_t flash[3];                 // key press flash, per LED
   uint16_t tick = 0;
@@ -211,6 +211,7 @@ void main(void) {
   player = MK_player();
   layer = MK_layer();
   programmed = player != MK_PLAYER_VENDOR || MK_programmed(layer);
+  MK_stringsInit();                         // USB product and serial strings, before USB
   KBD_init();
   WDT_start();                              // about 1 s at 16 MHz: fed every loop
   swLast = !PIN_read(PIN_ENC_SW);           // held at start-up: not a press
@@ -246,16 +247,16 @@ void main(void) {
     }
 
     // LEDs: start-up chaser, then the player number, then dark; a pressed key flashes
-    // in the player's colour and fades.
+    // in the player's colour and fades. Mode 0 without keys blinks orange for as long
+    // as nothing is uploaded: a pad that sends nothing must not look dead.
     if(tick < CHASER_TICKS) {
       LED_off();
       LED_number((tick / 20) % 3, 7, 128);  // white dot running over the 3 LEDs
     }
-    else if(tick < CHASER_TICKS + SHOW_TICKS) {
-      if(!programmed) LED_bits(0, (tick & 0x40) ? 128 : 0);  // mode 0, no keys: blinks orange
-      else LED_bits(player, 128);           // steady: the saved setting
-    }
+    else if(!programmed) LED_bits(0, (blink & 0x40) ? 128 : 0);
+    else if(tick < CHASER_TICKS + SHOW_TICKS) LED_bits(player, 128);  // steady: the saved setting
     else LED_off();
+    blink++;
     for(i = 0; i < 3; i++) {
       if(flash[i]) {
         LED_number(i, player, flash[i]);
