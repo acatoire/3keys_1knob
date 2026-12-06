@@ -38,6 +38,7 @@ then follow the [first flash](docs/development.md#the-first-flash-leaving-the-or
 
 - [Quick guide](docs/quick-guide.md): set up and use a pad in five minutes.
 - [Flashing and development](docs/development.md): the first flash, building, testing.
+- [Test plan](test-plan/README.md): checking every function on a real pad, before a release.
 - [Credits and hardware](docs/credits.md): the projects this is built on, and the parts to buy.
 - [Future of the project](docs/roadmap.md): smaller pads, the single button, Bluetooth buttons.
 - [Design notes](MYTHIC-KEYS.md): why it works this way, the USB layout, the audit of upstream.

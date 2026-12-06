@@ -37,7 +37,7 @@ git tag v2.0.0 && git push origin v2.0.0      # v2.1.0-rc1: published as a pre-r
 
 [`release.yml`](../.github/workflows/release.yml) runs the tests, builds from the tag and publishes
 the release with the `.bin`, the `.hex` and their SHA-256 sums. Tag `main`, after the pull request
-is merged.
+is merged and the [test plan](../test-plan/README.md) has passed on a pad.
 
 ## The first flash: leaving the original firmware
 
@@ -88,7 +88,8 @@ layers, and the decoder of the original pad's protocol, fed with the exact messa
 `ch57x-keyboard-tool` sends (`tests/k8890-messages.txt`). Expected key codes come from the USB HID
 tables, never from the code under test.
 
-Not covered by tests: the USB code, the LEDs and the main loop. Those are checked on a pad.
+Not covered by tests: the USB code, the LEDs and the main loop. Those are checked on a pad, with
+the [test plan](../test-plan/README.md).
 
 House rule: a test counts once it has been **seen red** against the defect it guards. Put the
 defect back on purpose (a swapped key, a wrong byte), check the test fails, restore.
