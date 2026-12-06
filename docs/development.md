@@ -24,7 +24,8 @@ On Linux, flashing needs access to the bootloader's USB device (`4348:55e0`): ru
   `.bin` built by CI from its tag, with its SHA-256 sum. `v1.0.0` is upstream's firmware as forked;
   Mythic Keys starts at `v2.0.0`.
 - **Or build it**: `make bin` writes `build/3keys_1knob.bin` (about 6 KB of the 14 KB the
-  bootloader leaves). The `warning 356` lines come from upstream's code and are harmless. On macOS
+  bootloader leaves), `make check` the [hardware check](hardware-check.md) `build/check.bin`
+  (about 12 KB), `make all` both. The `warning 356` lines come from upstream's code and are harmless. On macOS
   the Makefile finds Homebrew's `objcopy` by itself.
 
 The firmware is not committed: CI keeps the one it builds with each run, and a tag publishes it.
@@ -36,7 +37,7 @@ git tag v2.0.0 && git push origin v2.0.0      # v2.1.0-rc1: published as a pre-r
 ```
 
 [`release.yml`](../.github/workflows/release.yml) runs the tests, builds from the tag and publishes
-the release with the `.bin`, the `.hex` and their SHA-256 sums. Tag `main`, after the pull request
+the release with the `.bin`, the `.hex`, the hardware check's `.bin` and their SHA-256 sums. Tag `main`, after the pull request
 is merged and the [test plan](../test-plan/README.md) has passed on a pad.
 
 ## The first flash: leaving the original firmware
@@ -55,14 +56,19 @@ one pin tied to ground, once. After that, key 1 is enough.
 
 3. With a thin wire (not a screwdriver: pins 2 and 4 are right next to pin 3), **connect pin 3 to
    ground**, then plug the pad into the computer. Remove the wire.
-4. The chip is now in its bootloader (USB ID `4348:55e0`). Flash it:
+4. The chip is now in its bootloader (USB ID `4348:55e0`). On a pad never checked before, flash
+   the [hardware check](hardware-check.md) first: it finds the keys, the knob and the LEDs, types
+   what it found into a text editor, and leads back to the bootloader without the wire (Caps Lock
+   pressed 3 times, or a key held 3 s). Then Mythic Keys:
 
    ```bash
-   make flash          # macOS (uses .venv/bin/python when it exists)
+   make flash-check    # the hardware check, then follow docs/hardware-check.md
+   make flash          # Mythic Keys. macOS (uses .venv/bin/python when it exists)
    sudo make flash     # Linux
    ```
 
-   With a downloaded release instead: `python3 tools/chprog.py mythic-keys-v2.0.0.bin`.
+   With a downloaded release instead: `python3 tools/chprog.py mythic-keys-check-v2.0.0.bin`, then
+   `python3 tools/chprog.py mythic-keys-v2.0.0.bin`.
 
 5. The pad restarts on Mythic Keys: a white light runs, then all three LEDs blink dim orange
    (number 0, no keys yet). See the [quick guide](quick-guide.md) to pick a player number.
@@ -72,8 +78,10 @@ into random keys.
 
 ## The next flashes
 
-**Hold key 1 while plugging the pad in**: the 3 LEDs go white, the pad is in its bootloader. Then
-`make flash` as above. The player number, the layer and the uploaded keys should be kept: the
+**Press Caps Lock 3 times within 1.5 s** on the computer the pad is plugged into (any keyboard),
+or **hold key 1 while plugging the pad in**: the 3 LEDs go white, the pad is in its bootloader.
+Then `make flash` as above. Caps Lock works because the computer sends its Caps Lock state to every
+keyboard; to confirm on macOS, Windows and Linux (test plan F7). The player number, the layer and the uploaded keys should be kept: the
 flash tool writes the code, not the data flash (to confirm on the first reflash).
 
 ## Tests
@@ -82,11 +90,16 @@ flash tool writes the code, not the data flash (to confirm on the first reflash)
 tests/run.sh
 ```
 
-Builds `src/mk_store.c` for the computer, with stand-ins for the data flash and the USB key
-senders, and runs `tests/test_store.c`: the data flash format, what each player number sends, the
-layers, and the decoder of the original pad's protocol, fed with the exact messages
-`ch57x-keyboard-tool` sends (`tests/k8890-messages.txt`). Expected key codes come from the USB HID
-tables, never from the code under test.
+Builds the pure code for the computer, with stand-ins for the hardware, and runs three programs:
+
+- `tests/test_store.c` on `src/mk_store.c`: the data flash format, what each player number sends,
+  the layers, and the decoder of the original pad's protocol, fed with the exact messages
+  `ch57x-keyboard-tool` sends (`tests/k8890-messages.txt`). Expected key codes come from the USB
+  HID tables, never from the code under test.
+- `tests/test_caps.c` on `src/caps.c`: Caps Lock pressed 3 times, the way into the bootloader.
+- `tests/test_check.c` on the hardware check's logic (`src/check/check_logic.c`,
+  `check_report.c`): the AZERTY coding read back through an AZERTY table of its own, the two
+  layout lines, the knob decoding, the report.
 
 Not covered by tests: the USB code, the LEDs and the main loop. Those are checked on a pad, with
 the [test plan](../test-plan/README.md).

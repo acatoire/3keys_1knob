@@ -87,6 +87,12 @@ Read once at power-up, in this order (the first that matches wins):
 | Key 1 alone | **Bootloader** (upstream, kept: flashing without opening the case) |
 | Nothing | Normal |
 
+And at any time, **Caps Lock pressed 3 times within 1.5 s** on the computer: the LEDs go white and
+the pad restarts into the bootloader (`src/caps.c`, `src/boot.c`, shared with the
+[hardware check](docs/hardware-check.md)). A software reset keeps one byte (`RESET_KEEP`): the
+firmware sets it, restarts, and jumps to the bootloader before USB starts, so the computer sees a
+clean unplug.
+
 The 3-key combo is tested before key 1 alone, since it contains key 1.
 
 ### Start-up LED sequence
@@ -201,9 +207,10 @@ firmware before running `isp55e0` (flashing then unplugging does it).
 
 **USB layout.** Interface 0 is the keyboard (keys and media keys, IN `0x81`), interface 1 the
 vendor's config interface copied byte for byte (vendor usage page `0xFF00`, report ID 3, OUT `0x02`,
-64 bytes). The keyboard has no OUT endpoint any more, and no LED output report (Num Lock, Caps
-Lock…) in its report descriptor: the pad has no such LEDs, and without an OUT endpoint the host
-would send them with `SET_REPORT` on the control endpoint. While a message is being saved, the
+64 bytes). The keyboard has no OUT endpoint any more, but keeps its LED output report (Num Lock,
+Caps Lock…): the host sends it with `SET_REPORT` on the control endpoint, and the pad reads the
+Caps Lock bit, the way into the bootloader without a wire (Caps Lock pressed 3 times within
+1.5 s, `src/caps.c`; see [docs/hardware-check.md](docs/hardware-check.md)). While a message is being saved, the
 config endpoint answers NAK, so the tool waits instead of overwriting it. The product and serial
 strings are built once at start-up into XRAM; the USB interrupt only copies them (it must not call
 the Data-Flash code the main loop also runs).
@@ -276,9 +283,9 @@ NeoPixel, system). Found, and fixed in this branch unless said:
   above 0xFF (calculator `0x192`) the release never matched and the key stayed pressed. Fixed with
   parentheses; mode 0 can send such keys.
 - Not changed: the keyboard interface says "boot keyboard" while its reports carry a report ID
-  (fine for phones and computers in report mode, wrong for a BIOS); the pad refuses HID class
-  requests with a data stage (`SET_REPORT`; `SET_IDLE` and `SET_PROTOCOL` are now accepted and
-  ignored), to check on Windows;
+  (fine for phones and computers in report mode, wrong for a BIOS); the pad now accepts the HID
+  class requests `SET_REPORT` (the keyboard LEDs, for Caps Lock 3 times), `SET_IDLE` and
+  `SET_PROTOCOL`, to check on Windows;
   the knob decoding (B on the falling edge of A) counts one step per detent on upstream's encoder,
   to check on ours. The VID/PID stays the vendor's (`1189:8890`) on purpose: it is how
   `ch57x-keyboard-tool` finds the pad for mode 0.

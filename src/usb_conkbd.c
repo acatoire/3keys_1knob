@@ -191,8 +191,9 @@ void CON_releaseAll(void) {
 // ===================================================================================
 // Get keyboard status LEDs
 // ===================================================================================
-// Mythic Keys: EP2 is now the vendor config interface, and the host sends the keyboard
-// LEDs over the control endpoint, which the pad ignores. Always 0.
+// Mythic Keys: the host sends the keyboard LEDs with SET_REPORT on the control
+// endpoint (usb_hid.c). Bit 0 Num Lock, bit 1 Caps Lock, bit 2 Scroll Lock.
+extern volatile uint8_t HID_hostLeds;
 uint8_t KBD_getState(void) {
-  return 0;
+  return HID_hostLeds;
 }

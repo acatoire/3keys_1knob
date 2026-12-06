@@ -4,7 +4,8 @@
 #
 # The release is built here, from the tag, after the unit tests: never from a file on
 # someone's computer. It holds mythic-keys-<tag>.bin (for tools/chprog.py),
-# mythic-keys-<tag>.hex and their SHA-256 sums, with notes generated from the merged pull requests.
+# mythic-keys-<tag>.hex, mythic-keys-check-<tag>.bin (the hardware check firmware, flashed
+# first on a new pad: docs/hardware-check.md) and their SHA-256 sums, with notes generated from the merged pull requests.
 
 name: Release
 
@@ -32,12 +33,14 @@ jobs:
         run: |
           make all 2>&1 | grep -v "warning 35[67]"
           test -s build/3keys_1knob.bin
+          test -s build/check.bin
 
       - name: Release files
         run: |
           mkdir -p release
           cp build/3keys_1knob.bin release/mythic-keys-${GITHUB_REF_NAME}.bin
           cp build/3keys_1knob.hex release/mythic-keys-${GITHUB_REF_NAME}.hex
+          cp build/check.bin release/mythic-keys-check-${GITHUB_REF_NAME}.bin
           (cd release && sha256sum * > SHA256SUMS)
           cat release/SHA256SUMS
 

@@ -36,6 +36,7 @@ MARKER = "<!-- mythic-keys-ci-report -->"
 CODE_SIZE = 0x3800          # Makefile: CODE_SIZE, the space left by the bootloader
 CI_DIR = Path("build/ci")
 BIN = Path("build/3keys_1knob.bin")
+CHECK_BIN = Path("build/check.bin")   # the hardware check firmware (docs/hardware-check.md)
 
 
 def read(name: str) -> str:
@@ -50,16 +51,22 @@ def exit_code(name: str) -> int | None:
 
 def tests_section() -> tuple[bool, str, str]:
     log, code = read("tests.log"), exit_code("tests.exit")
-    total = re.search(r"(\d+) checks, (\d+) failed", log)
+    # tests/run.sh runs several programs: "== test_x" then "N checks, M failed" for each
+    suites = re.findall(r"== (\S+)\n(?:.*\n)*?(\d+) checks, (\d+) failed", log)
+    totals = re.findall(r"(\d+) checks, (\d+) failed", log)
+    expected = len(re.findall(r"^== ", log, re.M)) or 1
     fails = [line[5:] for line in log.splitlines() if line.startswith("FAIL ")]
     if code is None:
         return False, "⚪ not run", ""
-    if total is None:                       # did not compile, or crashed
+    if len(totals) < expected:              # one did not compile, or crashed
         tail = "\n".join(log.strip().splitlines()[-20:])
         return False, "❌ did not run to the end", f"<details><summary>Unit tests output</summary>\n\n```\n{tail}\n```\n</details>\n"
-    checks, failed = int(total.group(1)), int(total.group(2))
+    checks = sum(int(c) for c, _ in totals)
+    failed = sum(int(f) for _, f in totals)
     ok = code == 0 and failed == 0
     cell = f"✅ {checks} checks passed" if ok else f"❌ {failed} of {checks} checks failed"
+    if suites:
+        cell += " (" + ", ".join(f"{name} {c}" for name, c, _ in suites) + ")"
     detail = ""
     if fails:
         shown = "\n".join(f"- `{f}`" for f in fails[:30])
@@ -68,19 +75,21 @@ def tests_section() -> tuple[bool, str, str]:
     return ok, cell, detail
 
 
-def build_section() -> tuple[bool, str, str]:
+def build_section(binary: Path = BIN) -> tuple[bool, str, str]:
     log, code = read("build.log"), exit_code("build.exit")
     if code is None:
         return False, "⚪ not run", ""
-    if code != 0 or not BIN.exists():
+    if code != 0 or not binary.exists():
         errors = [l for l in log.splitlines() if "error" in l.lower()][-20:]
         tail = "\n".join(errors or log.strip().splitlines()[-20:])
         return False, "❌ build failed", f"<details><summary>Build errors</summary>\n\n```\n{tail}\n```\n</details>\n"
-    size = BIN.stat().st_size
+    size = binary.stat().st_size
     pct = 100 * size / CODE_SIZE
     ok = size <= CODE_SIZE
-    # warning 356 ("should be const") is upstream's, on every descriptor: not counted
-    warnings = len([l for l in log.splitlines() if re.search(r"warning (?!356)\d+", l)])
+    # warnings 356 / 357 ("should be const") are upstream's, on every descriptor (356 in
+    # SDCC 4.2, 357 in 4.4+): not counted. One log for both firmwares: counted once.
+    warnings = 0 if binary != BIN else len(
+        [l for l in log.splitlines() if re.search(r"warning (?!35[67])\d+", l)])
     cell = f"{'✅' if ok else '❌'} {size:,} bytes, {pct:.0f} % of {CODE_SIZE // 1024} KB"
     note = f" · {warnings} compiler warnings" if warnings else ""
     return ok, cell + note, ""
@@ -89,7 +98,8 @@ def build_section() -> tuple[bool, str, str]:
 def report() -> tuple[bool, str]:
     t_ok, t_cell, t_detail = tests_section()
     b_ok, b_cell, b_detail = build_section()
-    ok = t_ok and b_ok
+    c_ok, c_cell, _ = build_section(CHECK_BIN)
+    ok = t_ok and b_ok and c_ok
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     run_id = os.environ.get("GITHUB_RUN_ID", "")
@@ -106,11 +116,12 @@ def report() -> tuple[bool, str]:
         "|---|---|",
         f"| Unit tests (`tests/run.sh`, on the computer) | {t_cell} |",
         f"| Firmware build (SDCC, CH552) | {b_cell} |",
+        f"| Hardware check firmware (`build/check.bin`) | {c_cell} |",
         "",
     ]
     lines += [d for d in (t_detail, b_detail) if d]
     if run:
-        lines.append(f"[Run]({run}) · the built firmware (`.bin`, `.hex`) is in the run's artifacts. "
+        lines.append(f"[Run]({run}) · the built firmwares (`.bin`, `.hex`, `check.bin`) are in the run's artifacts. "
                      "Not covered: the USB code and the main loop, which need a pad.")
     return ok, "\n".join(lines) + "\n"
 

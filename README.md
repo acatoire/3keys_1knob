@@ -33,11 +33,14 @@ pad for everything else.
 
 **Download** the firmware from the [releases](https://github.com/acatoire/3keys_1knob/releases),
 then follow the [first flash](docs/development.md#the-first-flash-leaving-the-original-firmware).
+On a new pad, flash the [hardware check](docs/hardware-check.md) first: it finds the wiring, types
+it into a text editor, and the next flash needs no wire (Caps Lock pressed 3 times).
 
 ## Docs
 
 - [Quick guide](docs/quick-guide.md): set up and use a pad in five minutes.
 - [Flashing and development](docs/development.md): the first flash, building, testing.
+- [Hardware check](docs/hardware-check.md): the small firmware that checks a new pad's wiring.
 - [Test plan](test-plan/README.md): checking every function on a real pad, before a release.
 - [Credits and hardware](docs/credits.md): the projects this is built on, and the parts to buy.
 - [Future of the project](docs/roadmap.md): smaller pads, the single button, Bluetooth buttons.
