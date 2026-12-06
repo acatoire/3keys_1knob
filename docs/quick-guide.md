@@ -1,5 +1,7 @@
 # Quick guide
 
+<img src="images/pad-3keys-knob.jpg" width="220" align="right" alt="The 3 keys + 1 knob pad">
+
 For a pad that already runs Mythic Keys. To flash one, see [Flashing and development](development.md).
 
 ## 1. Plug it in

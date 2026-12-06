@@ -19,6 +19,8 @@ share it and change it, with credit, under the same license. `tools/chprog.py` i
 
 ## Hardware
 
+<img src="images/pad-3keys-knob.jpg" width="200" align="right" alt="The 3 keys + 1 knob pad">
+
 What we bought for the Mythic Tools table. Any equivalent works: what matters for the pad is the
 chip and the USB ID.
 
@@ -32,3 +34,5 @@ The same listing sells 2-key and 3-key versions without a knob: not supported ye
 [Future of the project](roadmap.md). Variants of this pad exist with other chips or other pins.
 Before the first flash, open it and check the chip is a CH552G and the board matches the pins in
 [MYTHIC-KEYS.md](../MYTHIC-KEYS.md#the-pad).
+
+Product photos in `docs/images/` come from the AliExpress listings linked here.

@@ -12,6 +12,11 @@ open it and read what is inside.
 
 ## Smaller pads: 3 keys, and 2 keys, without a knob
 
+<p>
+  <img src="images/pad-3keys.jpg" width="220" alt="3 keys, no knob">
+  <img src="images/pad-2keys.jpg" width="220" alt="2 keys">
+</p>
+
 The same AliExpress listing sells the pad in three versions, black or white:
 [2 keys, 3 keys, 3 keys + knob](https://fr.aliexpress.com/item/1005007956595041.html). The smaller
 ones cost less and take less room on the table.
@@ -56,6 +61,11 @@ A one-key pad with one big button
   timed turn.
 
 ## Bluetooth buttons
+
+<p>
+  <img src="images/bluetooth-remote.jpg" width="220" alt="Round Bluetooth remote, 5 buttons">
+  <img src="images/bluetooth-remote-phone.jpg" width="220" alt="The remote held next to a phone">
+</p>
 
 Small round Bluetooth remotes sold for car steering wheels
 ([example](https://fr.aliexpress.com/item/4000071578194.html), about 8 €, coin battery): 5 buttons

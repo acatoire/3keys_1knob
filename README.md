@@ -8,6 +8,10 @@
 [![License](https://img.shields.io/badge/license-CC%20BY--SA%203.0-lightgrey)](http://creativecommons.org/licenses/by-sa/3.0/)
 [![Fork of](https://img.shields.io/badge/fork%20of-biemster%2F3keys__1knob-black?logo=github)](https://github.com/biemster/3keys_1knob)
 
+<p align="center">
+  <img src="docs/images/pad-3keys-knob-colours.jpg" width="360" alt="The 3 keys + 1 knob macro pad, black and white">
+</p>
+
 Open firmware for the cheap **3 keys + 1 knob** USB macro pads (CH552G). One pad per player at
 the table, for the [Mythic Tools](https://mythic.tools) life counter, and still a normal macro
 pad for everything else.
